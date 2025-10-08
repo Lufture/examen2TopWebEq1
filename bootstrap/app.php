@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\CheckUserActive;
+use App\Http\Middleware\LogActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -10,9 +13,21 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
-        //
+    ->withMiddleware(function (Middleware $middleware) {
+        // Middleware global para usuarios autenticados
+        $middleware->append(CheckUserActive::class);
+
+        // Middleware de auditoría (aplicar a rutas web autenticadas)
+        $middleware->appendToGroup('web', [
+            LogActivity::class,
+        ]);
+
+        // Middleware con alias
+        $middleware->alias([
+            'role' => CheckRole::class,
+            'log.activity' => LogActivity::class,
+        ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
+    ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();

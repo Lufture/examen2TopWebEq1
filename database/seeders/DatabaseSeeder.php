@@ -2,22 +2,40 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->command->info('==========================================');
+        $this->command->info('Iniciando proceso de seeding...');
+        $this->command->info('==========================================');
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Nota: Asume que Sakila ya está importada
+        $this->command->info('ℹ️  Se asume que la base de datos Sakila ya está importada');
+
+        // Crear usuarios del sistema
+        $this->call([
+            UserSeeder::class,
         ]);
+
+        $this->command->info('==========================================');
+        $this->command->info('  Seeding completado exitosamente!');
+        $this->command->info('==========================================');
+        $this->command->info('');
+        $this->command->info('Credenciales de acceso:');
+        $this->command->info('');
+        $this->command->info('  Administrador:');
+        $this->command->info('   Email: admin@sakila.com');
+        $this->command->info('   Password: admin123');
+        $this->command->info('');
+        $this->command->info('  Usuarios de prueba:');
+        $this->command->info('   Admin: test.admin@test.com / test123');
+        $this->command->info('   Empleado: test.empleado@test.com / test123');
+        $this->command->info('   Cliente: test.cliente@test.com / test123');
+        $this->command->info('');
+        $this->command->info('  Otros usuarios usan: password123');
+        $this->command->info('==========================================');
     }
 }

@@ -23,5 +23,4 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 docker-compose.yml
-# Ignorar datos locales de MySQL
 /data/
