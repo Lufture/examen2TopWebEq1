@@ -7,6 +7,9 @@ use App\Http\Controllers\RentalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\SakilaImportController;
+
 
 // Rutas públicas
 Route::get('/', function () {

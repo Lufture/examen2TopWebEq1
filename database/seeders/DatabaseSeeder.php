@@ -18,7 +18,9 @@ class DatabaseSeeder extends Seeder
         // Crear usuarios del sistema
         $this->call([
             UserSeeder::class,
+            CatalogoDemoSeeder::class,
         ]);
+
 
         $this->command->info('==========================================');
         $this->command->info('  Seeding completado exitosamente!');
