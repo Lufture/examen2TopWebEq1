@@ -7,10 +7,8 @@ use App\Http\Controllers\RentalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CatalogoController;
-use App\Http\Controllers\SakilaImportController;
 use App\Http\Controllers\CatalogController;
-
+use App\Http\Controllers\CatalogUIController;
 
 // Rutas públicas
 Route::get('/', function () {
@@ -83,9 +81,5 @@ Route::middleware(['auth'])->get('/test-log', function () {
     return redirect()->back()->with('success', 'Log de prueba creado exitosamente');
 });
 
-//Rutas para el catálogo Sakila (públicas)
-Route::prefix('catalog')->group(function () {
-    Route::get('/disponibles', [CatalogController::class, 'buscarDisponibles']);
-    Route::get('/disponibles/inmediata', [CatalogController::class, 'buscarDisponiblesInmediata']);
-    Route::get('/film/{id}/detalles', [CatalogController::class, 'detalles']);
-});
+Route::get('/catalog', [CatalogUIController::class, 'index'])->name('catalog.index');
+Route::get('/catalog/film/{id}', [CatalogUIController::class, 'show'])->name('catalog.show');
