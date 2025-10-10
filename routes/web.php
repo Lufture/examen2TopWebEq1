@@ -7,9 +7,6 @@ use App\Http\Controllers\RentalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CatalogoController;
-use App\Http\Controllers\SakilaImportController;
-
 
 // Rutas públicas
 Route::get('/', function () {
@@ -17,19 +14,51 @@ Route::get('/', function () {
 });
 
 // Rutas de autenticación (Laravel UI)
-Auth::routes();
+Auth::routes(['verify' => true]);
 
 // Rutas protegidas (requieren autenticación)
 Route::middleware(['auth'])->group(function () {
+
+    // Verificación de email
+    Route::get('/email/verify', function () {
+        return view('auth.verify-email');
+    })->name('verification.notice');
+
+    Route::post('/email/verification-notification', function (\Illuminate\Http\Request $request) {
+        $request->user()->sendEmailVerificationNotification();
+        return back()->with('resent', true);
+    })->middleware('throttle:6,1')->name('verification.send');
+});
+
+Route::middleware(['auth', 'signed', 'throttle:6,1'])->group(function () {
+    Route::get('/verify-email/{id}/{hash}', function (\Illuminate\Http\Request $request) {
+        if (! hash_equals((string) $request->route('hash'), hash('sha256', $request->user()->getEmailForVerification()))) {
+            abort(403);
+        }
+
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect('/home')->with('verified', true);
+        }
+
+        if ($request->user()->markEmailAsVerified()) {
+            event(new \Illuminate\Auth\Events\Verified($request->user()));
+        }
+
+        return redirect('/home')->with('verified', true);
+    })->name('verification.verify');
+});
+
+// Rutas protegidas (requieren autenticación Y verificación)
+Route::middleware(['auth', 'verified'])->group(function () {
 
     // Dashboard principal
     Route::get('/home', [DashboardController::class, 'index'])->name('home');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Perfil de usuario
-    Route::get('/profile', [UserController::class, 'profile'])->name('profile');
-    Route::put('/profile', [UserController::class, 'updateProfile'])->name('profile.update');
-    Route::put('/profile/password', [UserController::class, 'updatePassword'])->name('profile.password');
+    // Perfil de usuario (accesible sin verificar, pero registramos)
+    Route::get('/profile', [UserController::class, 'profile'])->name('profile')->withoutMiddleware('verified');
+    Route::put('/profile', [UserController::class, 'updateProfile'])->name('profile.update')->withoutMiddleware('verified');
+    Route::put('/profile/password', [UserController::class, 'updatePassword'])->name('profile.password')->withoutMiddleware('verified');
 
     // === RUTAS PARA CLIENTES ===
     Route::middleware(['role:cliente'])->group(function () {

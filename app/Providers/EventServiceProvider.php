@@ -25,6 +25,12 @@ class EventServiceProvider extends ServiceProvider
         // Evento de registro
         Registered::class => [
             LogRegisteredUser::class,
+            \App\Listeners\LogEmailVerificationSent::class,
+        ],
+
+        // Evento de verificación de email
+        \Illuminate\Auth\Events\Verified::class => [
+            \App\Listeners\LogVerifiedEmail::class,
         ],
 
         // Evento de login exitoso
@@ -45,6 +51,7 @@ class EventServiceProvider extends ServiceProvider
         // Evento de reset de contraseña
         PasswordReset::class => [
             LogPasswordReset::class,
+            \App\Listeners\LogPasswordResetRequested::class,
         ],
     ];
 
