@@ -57,17 +57,17 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        $stats = [
-            'my_rentals' => Rental::where('staff_id', $user->staff_id)
-                ->whereNull('return_date')
-                ->count(),
-            'store_customers' => Customer::where('store_id', $user->store_id)
-                ->where('active', true)
-                ->count(),
-            'my_actions_today' => ActivityLog::where('user_id', $user->id)
-                ->today()
-                ->count(),
-        ];
+        // $stats = [
+        //     'my_rentals' => Rental::where('staff_id', $user->staff_id)
+        //         ->whereNull('return_date')
+        //         ->count(),
+        //     'store_customers' => Customer::where('store_id', $user->store_id)
+        //         ->where('active', true)
+        //         ->count(),
+        //     'my_actions_today' => ActivityLog::where('user_id', $user->id)
+        //         ->today()
+        //         ->count(),
+        // ];
 
         $recentActivity = ActivityLog::with('user')
             ->whereHas('user', function ($q) use ($user) {
@@ -77,32 +77,37 @@ class DashboardController extends Controller
             ->limit(10)
             ->get();
 
-        return view('dashboards.employee', compact('stats', 'recentActivity'));
+        return view('dashboards.employee', compact(
+            // 'stats',
+        'recentActivity'));
     }
 
     protected function customerDashboard()
     {
         $user = auth()->user();
 
-        $stats = [
-            'active_rentals' => Rental::where('customer_id', $user->customer_id)
-                ->whereNull('return_date')
-                ->count(),
-            'total_rentals' => Rental::where('customer_id', $user->customer_id)
-                ->count(),
-        ];
+        // $stats = [
+        //     'active_rentals' => Rental::where('customer_id', $user->customer_id)
+        //         ->whereNull('return_date')
+        //         ->count(),
+        //     'total_rentals' => Rental::where('customer_id', $user->customer_id)
+        //         ->count(),
+        // ];
 
-        $myRentals = Rental::with(['inventory.film', 'staff'])
-            ->where('customer_id', $user->customer_id)
-            ->orderBy('rental_date', 'desc')
-            ->limit(10)
-            ->get();
+        // $myRentals = Rental::with(['inventory.film', 'staff'])
+        //     ->where('customer_id', $user->customer_id)
+        //     ->orderBy('rental_date', 'desc')
+        //     ->limit(10)
+        //     ->get();
 
         $myActivity = ActivityLog::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
 
-        return view('dashboards.customer', compact('stats', 'myRentals', 'myActivity'));
+        return view('dashboards.customer', compact(
+            // 'stats',
+            // 'myRentals',
+            'myActivity'));
     }
 }
