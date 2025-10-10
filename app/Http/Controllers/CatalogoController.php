@@ -11,6 +11,7 @@ use App\Models\Idioma;
 use App\Services\OmdbService;
 use Illuminate\Http\Request;
 
+
 class CatalogoController extends Controller
 {
     // POST /api/catalogo/importar?titulo=...
