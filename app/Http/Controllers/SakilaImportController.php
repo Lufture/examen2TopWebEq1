@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ImportarCatalogoRequest;
 use App\Services\OmdbService;
 use App\Services\SakilaMapper;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SakilaImportController extends Controller
