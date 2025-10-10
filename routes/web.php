@@ -33,17 +33,17 @@ Route::middleware(['auth'])->group(function () {
 
     // === RUTAS PARA CLIENTES ===
     Route::middleware(['role:cliente'])->group(function () {
-        Route::get('/mis-rentas', [RentalController::class, 'myRentals'])->name('rentals.my');
-        Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
+        // Route::get('/mis-rentas', [RentalController::class, 'myRentals'])->name('rentals.my');
+        // Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
     });
 
     // === RUTAS PARA EMPLEADOS ===
     Route::middleware(['role:empleado,administrador'])->group(function () {
         // Gestión de rentas
-        Route::resource('rentals', RentalController::class);
+        // Route::resource('rentals', RentalController::class);
 
         // Gestión de clientes
-        Route::resource('customers', CustomerController::class);
+        // Route::resource('customers', CustomerController::class);
 
         // Ver logs de actividad (solo su tienda)
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');

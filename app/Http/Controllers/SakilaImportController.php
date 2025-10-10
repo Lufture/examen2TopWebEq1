@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ImportarCatalogoRequest; // el que ya creaste
+use App\Http\Requests\ImportarCatalogoRequest;
 use App\Services\OmdbService;
 use App\Services\SakilaMapper;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +17,7 @@ class SakilaImportController extends Controller
         $omdb = $omdb->buscarPorTitulo($titulo);
         // $omdb: ['imdb_id','titulo','anio','duracion_min','sinopsis','poster_url','rating_imdb','categorias'=>[], 'idiomas'=>[], 'actores'=>[], 'rated' => opcional]
 
-        // Conexión: usa 'sakila' si la configuraste; si no, DB::connection() sin args.
+        // Conexión: usa 'sakila' si está configurada; si no, DB::connection() sin args.
         $conn = DB::connection('sakila');
 
         $filmId = $conn->transaction(function () use ($conn, $omdb) {
@@ -33,7 +33,7 @@ class SakilaImportController extends Controller
                 ]);
             }
 
-            // 2) FILM (upsert por título + año; si prefieres usar imdb_id, podrías guardarlo en una columna libre o ignorarlo)
+            // 2) FILM (upsert por título + año)
             $filmId = $conn->table('film')->where([
                 ['title', '=', $omdb['titulo']],
                 ['release_year', '=', $omdb['anio']]
@@ -62,7 +62,7 @@ class SakilaImportController extends Controller
                 $filmId = $conn->table('film')->insertGetId($filmData);
             }
 
-            // (Opcional) film_text: algunas instalaciones lo usan para full-text
+            // (Opcional) film_text
             if ($conn->getSchemaBuilder()->hasTable('film_text')) {
                 // upsert simple
                 $exists = $conn->table('film_text')->where('film_id', $filmId)->exists();

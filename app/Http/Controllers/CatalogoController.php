@@ -10,6 +10,7 @@ use App\Models\Actor;
 use App\Models\Idioma;
 use App\Services\OmdbService;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 
 
 class CatalogoController extends Controller
@@ -46,7 +47,7 @@ class CatalogoController extends Controller
     }
 
     // GET /api/catalogo/{pelicula}
-    public function show(Pelicula $pelicula)
+    public function show(Pelicula $pelicula): JsonResponse
     {
         $pelicula->load(['categorias','idiomas','actores']);
         return response()->json($pelicula);
