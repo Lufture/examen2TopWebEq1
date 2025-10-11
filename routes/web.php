@@ -7,8 +7,8 @@ use App\Http\Controllers\RentalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CatalogUIController;
+use App\Http\Controllers\AdminCatalogController;
 
 // Rutas públicas
 Route::get('/', function () {
@@ -66,6 +66,30 @@ Route::middleware(['auth'])->group(function () {
         // Reportes
         Route::get('/admin/reports', [ActivityLogController::class, 'reports'])->name('admin.reports');
         Route::get('/admin/reports/export', [ActivityLogController::class, 'exportLogs'])->name('admin.reports.export');
+
+        // Gestión del catálogo Sakila
+        Route::prefix('admin/catalog')->name('admin.catalog.')->group(function () {
+            // Películas
+            Route::get('/',                [AdminCatalogController::class, 'index'])->name('index');
+            Route::get('/create',          [AdminCatalogController::class, 'create'])->name('create');
+            Route::post('/store',          [AdminCatalogController::class, 'store'])->name('store');
+            Route::get('/{film}/edit',     [AdminCatalogController::class, 'edit'])->name('edit');
+            Route::put('/{film}',          [AdminCatalogController::class, 'update'])->name('update');
+
+            // Importar desde OMDb
+            Route::post('/omdb/import',    [AdminCatalogController::class, 'importFromOmdb'])->name('omdb.import');
+
+            // Inventario global por tienda
+            Route::get('/{film}/inventory',  [AdminCatalogController::class, 'inventory'])->name('inventory');
+            Route::put('/{film}/inventory',  [AdminCatalogController::class, 'inventoryUpdate'])->name('inventory.update');
+
+            // Catálogos auxiliares
+            Route::get('/categories',      [AdminCatalogController::class, 'categories'])->name('categories');
+            Route::post('/categories',     [AdminCatalogController::class, 'categoryStore'])->name('categories.store');
+
+            Route::get('/languages',       [AdminCatalogController::class, 'languages'])->name('languages');
+            Route::post('/languages',      [AdminCatalogController::class, 'languageStore'])->name('languages.store');
+        });
     });
 });
 
