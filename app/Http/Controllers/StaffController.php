@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Staff;
-use App\Models\Store;
+use App\Models\Sakila\Staff;
+use App\Models\Sakila\Store;
 use App\Models\User;
 use App\Models\Address;
 use App\Models\ActivityLog;
@@ -58,7 +58,7 @@ class StaffController extends Controller
         }
 
         $staff = $query->orderBy('first_name')->paginate(15);
-        $stores = Store::all();
+        $stores = Store::with('manager')->get();
 
         $this->logActivity('view', 'Visualizó lista de empleados');
 

@@ -4,6 +4,8 @@ namespace App\Models\Sakila;
 
 use App\Models\Sakila\Staff;
 use App\Models\Sakila\Customer;
+use App\Models\Sakila\Inventory;
+use App\Models\Address;
 
 class Store extends SakilaModel
 {
@@ -18,6 +20,11 @@ class Store extends SakilaModel
     public function address()
     {
         return $this->belongsTo(Address::class, 'address_id', 'address_id');
+    }
+
+    public function manager()
+    {
+        return $this->belongsTo(Staff::class, 'manager_staff_id', 'staff_id');
     }
 
     protected function casts(): array

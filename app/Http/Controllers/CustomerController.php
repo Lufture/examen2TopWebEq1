@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
-use App\Models\Customer;
-use App\Models\Store;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Store;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -65,7 +65,7 @@ class CustomerController extends Controller
      */
     public function create()
     {
-        $stores = Store::all();
+        $stores = Store::with('manager')->get();
 
         ActivityLog::createLog([
             'action_type' => 'other',
@@ -134,7 +134,7 @@ class CustomerController extends Controller
      */
     public function edit(Customer $customer)
     {
-        $stores = Store::all();
+        $stores = Store::with('manager')->get();
 
         ActivityLog::createLog([
             'action_type' => 'other',

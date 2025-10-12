@@ -407,7 +407,7 @@
                     <!-- Historial del Cliente -->
                     @if($rental->customer)
                         @php
-                            $customerRentals = \App\Models\Rental::where('customer_id', $rental->customer->customer_id)
+                            $customerRentals = \App\Models\Sakila\Rental::where('customer_id', $rental->customer->customer_id)
                                 ->where('rental_id', '!=', $rental->rental_id)
                                 ->orderBy('rental_date', 'desc')
                                 ->limit(5)
