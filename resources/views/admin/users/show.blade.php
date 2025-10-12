@@ -10,9 +10,20 @@
                     <p class="text-muted">{{ $user->email }}</p>
                 </div>
                 <div>
-                    <a href="{{ route('users.edit', $user) }}" class="btn btn-warning">
+                    <a href="{{ route('users.edit', $user) }}" class="btn btn-warning me-2">
                         <i class="bi bi-pencil"></i> Editar
                     </a>
+                    
+                    <form method="POST" action="{{ route('users.destroy', $user) }}" style="display: inline-block;">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" 
+                                class="btn btn-danger me-2"
+                                onclick="return confirm('⚠️ ATENCIÓN ⚠️\n\n¿Está COMPLETAMENTE SEGURO de eliminar al usuario {{ $user->name }}?\n\nEsta acción:\n- Eliminará permanentemente el usuario\n- No se puede deshacer\n- Puede afectar registros relacionados\n\n¿Continuar con la eliminación?')">
+                            <i class="bi bi-trash"></i> Eliminar
+                        </button>
+                    </form>
+                    
                     <a href="{{ route('users.index') }}" class="btn btn-secondary">
                         <i class="bi bi-arrow-left"></i> Volver
                     </a>

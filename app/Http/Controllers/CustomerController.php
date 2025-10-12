@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Store;
-use App\Traits\Loggable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
-    use Loggable;
 
     /**
      * Display a listing of the customers.
@@ -47,9 +47,15 @@ class CustomerController extends Controller
             $query->where('store_id', $request->store_id);
         }
 
-        $customers = $query->orderBy('first_name')->paginate(15);
+        $perPage = $request->get('per_page', 15); // Por defecto 15 por página
+        $customers = $query->orderBy('first_name')->paginate($perPage);
 
-        $this->logActivity('view', 'Visualizó lista de clientes');
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Visualizar Clientes',
+            'description' => 'Visualizó lista de clientes',
+            'severity' => 'info',
+        ]);
 
         return view('customers.index', compact('customers'));
     }
@@ -61,7 +67,12 @@ class CustomerController extends Controller
     {
         $stores = Store::all();
         
-        $this->logActivity('view', 'Accedió al formulario de nuevo cliente');
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Crear Cliente',
+            'description' => 'Accedió al formulario de nuevo cliente',
+            'severity' => 'info',
+        ]);
 
         return view('customers.create', compact('stores'));
     }
@@ -89,11 +100,13 @@ class CustomerController extends Controller
             'create_date' => now(),
         ]);
 
-        $this->logActivity(
-            'create', 
-            "Creó nuevo cliente: {$customer->full_name}",
-            ['customer_id' => $customer->customer_id]
-        );
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Crear Cliente',
+            'description' => "Creó nuevo cliente: {$customer->full_name}",
+            'metadata' => ['customer_id' => $customer->customer_id],
+            'severity' => 'info',
+        ]);
 
         return redirect()->route('customers.index')
             ->with('success', 'Cliente creado exitosamente.');
@@ -106,10 +119,12 @@ class CustomerController extends Controller
     {
         $customer->load(['store']);
 
-        $this->logActivity(
-            'view', 
-            "Visualizó detalles del cliente: {$customer->full_name}"
-        );
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Ver Cliente',
+            'description' => "Visualizó detalles del cliente: {$customer->full_name}",
+            'severity' => 'info',
+        ]);
 
         return view('customers.show', compact('customer'));
     }
@@ -121,10 +136,12 @@ class CustomerController extends Controller
     {
         $stores = Store::all();
 
-        $this->logActivity(
-            'view', 
-            "Accedió al formulario de edición del cliente: {$customer->full_name}"
-        );
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Editar Cliente',
+            'description' => "Accedió al formulario de edición del cliente: {$customer->full_name}",
+            'severity' => 'info',
+        ]);
 
         return view('customers.edit', compact('customer', 'stores'));
     }
@@ -150,38 +167,155 @@ class CustomerController extends Controller
             'address_id', 'active'
         ]));
 
-        $this->logActivity(
-            'update', 
-            "Actualizó cliente: {$customer->full_name}",
-            [
+        ActivityLog::createLog([
+            'action_type' => 'user_update',
+            'action_name' => 'Actualizar Cliente',
+            'description' => "Actualizó cliente: {$customer->full_name}",
+            'metadata' => [
                 'old_data' => $oldData,
                 'new_data' => $customer->fresh()->toArray()
-            ]
-        );
+            ],
+            'severity' => 'info',
+        ]);
 
         return redirect()->route('customers.index')
             ->with('success', 'Cliente actualizado exitosamente.');
     }
 
     /**
-     * Remove the specified customer from storage.
+     * Remove the specified resource from storage.
      */
     public function destroy(Customer $customer)
     {
-        $customerName = $customer->full_name;
-        $customerId = $customer->customer_id;
-        
-        $customer->delete();
+        try {
+            // Verificar si el cliente tiene rentas activas (sin devolver)
+            $activeRentals = DB::table('rental')
+                ->where('customer_id', $customer->customer_id)
+                ->whereNull('return_date')
+                ->count();
 
-        $this->logActivity(
-            'delete', 
-            "Eliminó cliente: {$customerName}",
-            ['deleted_customer_id' => $customerId],
-            'warning'
-        );
+            if ($activeRentals > 0) {
+                return redirect()->route('customers.index')
+                    ->with('error', "No se puede eliminar el cliente {$customer->full_name}. Tiene {$activeRentals} renta(s) activa(s) sin devolver.");
+            }
 
-        return redirect()->route('customers.index')
-            ->with('success', 'Cliente eliminado exitosamente.');
+            // Verificar si tiene rentas devueltas (historial)
+            $totalRentals = DB::table('rental')
+                ->where('customer_id', $customer->customer_id)
+                ->count();
+
+            $totalPayments = DB::table('payment')
+                ->where('customer_id', $customer->customer_id)
+                ->count();
+
+            if ($totalRentals > 0 || $totalPayments > 0) {
+                // Cliente tiene historial, preguntar si desea eliminarlo
+                return redirect()->route('customers.confirm-delete', $customer)
+                    ->with('warning', "El cliente {$customer->full_name} tiene historial de {$totalRentals} renta(s) y {$totalPayments} pago(s). ¿Está seguro de eliminar todo su historial?");
+            }
+
+            // Cliente sin dependencias, eliminar directamente
+            $customerName = $customer->full_name;
+            $customer->delete();
+
+            // Log the activity
+            ActivityLog::createLog([
+                'action' => 'user_delete',
+                'description' => "Cliente {$customerName} eliminado exitosamente (sin historial)",
+                'table_name' => 'customer',
+                'record_id' => $customer->customer_id
+            ]);
+
+            return redirect()->route('customers.index')
+                ->with('success', "Cliente {$customerName} eliminado exitosamente.");
+
+        } catch (\Exception $e) {
+            return redirect()->route('customers.index')
+                ->with('error', 'Error al eliminar el cliente: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Show confirmation page for customer deletion with dependencies.
+     */
+    public function confirmDelete(Customer $customer)
+    {
+        // Obtener información detallada de dependencias
+        $rentals = DB::table('rental')
+            ->where('customer_id', $customer->customer_id)
+            ->get();
+
+        $payments = DB::table('payment')
+            ->where('customer_id', $customer->customer_id)
+            ->get();
+
+        $activeRentals = $rentals->whereNull('return_date');
+        $returnedRentals = $rentals->whereNotNull('return_date');
+        $totalAmount = $payments->sum('amount');
+
+        return view('customers.confirm-delete', compact(
+            'customer', 
+            'activeRentals', 
+            'returnedRentals', 
+            'payments', 
+            'totalAmount'
+        ));
+    }
+
+    /**
+     * Force delete customer with all dependencies.
+     */
+    public function forceDestroy(Customer $customer)
+    {
+        try {
+            // Verificar nuevamente rentas activas
+            $activeRentals = DB::table('rental')
+                ->where('customer_id', $customer->customer_id)
+                ->whereNull('return_date')
+                ->count();
+
+            if ($activeRentals > 0) {
+                return redirect()->route('customers.index')
+                    ->with('error', "No se puede eliminar el cliente. Aún tiene {$activeRentals} renta(s) activa(s).");
+            }
+
+            $customerName = $customer->full_name;
+            $customerData = [
+                'customer_id' => $customer->customer_id,
+                'name' => $customerName,
+                'email' => $customer->email
+            ];
+
+            // Eliminar en orden correcto para evitar violaciones de FK
+            // 1. Eliminar pagos primero
+            $deletedPayments = DB::table('payment')
+                ->where('customer_id', $customer->customer_id)
+                ->delete();
+
+            // 2. Eliminar rentas (solo las devueltas)
+            $deletedRentals = DB::table('rental')
+                ->where('customer_id', $customer->customer_id)
+                ->whereNotNull('return_date')
+                ->delete();
+
+            // 3. Finalmente eliminar el cliente
+            $customer->delete();
+
+            // Log the activity
+            ActivityLog::createLog([
+                'action' => 'user_delete',
+                'description' => "Cliente {$customerName} y todo su historial eliminado: {$deletedRentals} rentas, {$deletedPayments} pagos",
+                'table_name' => 'customer',
+                'record_id' => $customerData['customer_id']
+            ]);
+
+            return redirect()->route('customers.index')
+                ->with('success', "Cliente {$customerName} y todo su historial eliminado exitosamente ({$deletedRentals} rentas, {$deletedPayments} pagos).");
+
+        } catch (\Exception $e) {
+            return redirect()->route('customers.index')
+                ->with('error', 'Error al eliminar el cliente y su historial: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -189,22 +323,30 @@ class CustomerController extends Controller
      */
     public function toggleStatus(Customer $customer)
     {
-        $oldStatus = $customer->active;
-        $customer->update(['active' => !$customer->active]);
+        try {
+            $oldStatus = $customer->active;
+            $customer->active = !$customer->active;
+            $customer->save();
 
-        $newStatus = $customer->active ? 'activado' : 'desactivado';
-        
-        $this->logActivity(
-            'update', 
-            "Cambió estado del cliente {$customer->full_name} a {$newStatus}",
-            [
-                'customer_id' => $customer->customer_id,
-                'old_status' => $oldStatus,
-                'new_status' => $customer->active
-            ]
-        );
+            // Log the activity
+            ActivityLog::createLog([
+                'action' => 'user_update',
+                'description' => "Estado del cliente {$customer->full_name} cambiado de " . 
+                               ($oldStatus ? 'activo' : 'inactivo') . " a " . 
+                               ($customer->active ? 'activo' : 'inactivo'),
+                'table_name' => 'customer',
+                'record_id' => $customer->customer_id
+            ]);
 
-        return redirect()->back()
-            ->with('success', "Cliente {$newStatus} exitosamente.");
+            $message = $customer->active ? 
+                       "Cliente {$customer->full_name} activado correctamente." :
+                       "Cliente {$customer->full_name} desactivado correctamente.";
+
+            return redirect()->route('customers.show', $customer)->with('success', $message);
+
+        } catch (\Exception $e) {
+            return redirect()->route('customers.show', $customer)
+                           ->with('error', 'Error al cambiar el estado del cliente: ' . $e->getMessage());
+        }
     }
 }

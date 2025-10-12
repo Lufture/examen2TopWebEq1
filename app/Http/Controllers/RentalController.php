@@ -5,26 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\Rental;
 use App\Models\Customer;
 use App\Models\Pelicula;
-use App\Traits\Loggable;
+use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class RentalController extends Controller
 {
-    use Loggable;
 
     /**
      * Display a listing of the rentals.
      */
     public function index(Request $request)
     {
-        $user = Auth::user();
-        $query = Rental::with(['customer', 'staff']);
-
-        // Si es empleado, solo ver rentas de su tienda
-        if ($user->role === 'empleado') {
-            $query->byStore($user->store_id);
-        }
+        $query = Rental::with(['customer', 'staff', 'inventory.film']);
 
         // Filtros
         if ($request->filled('status')) {
@@ -45,6 +38,23 @@ class RentalController extends Controller
             $query->where('customer_id', $request->customer_id);
         }
 
+        if ($request->filled('date_from')) {
+            $query->whereDate('rental_date', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('rental_date', '<=', $request->date_to);
+        }
+
+        // Solo mostrar rentas de la tienda del empleado (si no es admin)
+        $user = Auth::user();
+        if ($user->role !== 'administrador' && $user->staff_id) {
+            $staff = \App\Models\Staff::find($user->staff_id);
+            if ($staff) {
+                $query->byStore($staff->store_id);
+            }
+        }
+
         $rentals = $query->orderBy('rental_date', 'desc')->paginate(15);
 
         $this->logActivity('view', 'Visualizó lista de rentas');
@@ -57,7 +67,7 @@ class RentalController extends Controller
      */
     public function create()
     {
-        $customers = Customer::active()->orderBy('first_name')->get();
+        $customers = Customer::where('active', 1)->orderBy('last_name')->get();
         
         $this->logActivity('view', 'Accedió al formulario de nueva renta');
 
@@ -71,22 +81,21 @@ class RentalController extends Controller
     {
         $request->validate([
             'customer_id' => 'required|exists:customer,customer_id',
-            'inventory_id' => 'required|integer',
+            'inventory_id' => 'required|exists:inventory,inventory_id',
+            'staff_id' => 'required|exists:staff,staff_id',
         ]);
 
         $rental = Rental::create([
+            'rental_date' => now(),
             'customer_id' => $request->customer_id,
             'inventory_id' => $request->inventory_id,
-            'staff_id' => Auth::user()->staff_id,
-            'rental_date' => now(),
+            'staff_id' => $request->staff_id,
         ]);
 
-        $customer = Customer::find($request->customer_id);
-        
         $this->logActivity(
             'create', 
-            "Creó nueva renta para cliente {$customer->full_name}",
-            ['rental_id' => $rental->rental_id]
+            "Creó nueva renta #{$rental->rental_id}",
+            ['rental_id' => $rental->rental_id, 'customer_id' => $request->customer_id]
         );
 
         return redirect()->route('rentals.index')
@@ -98,11 +107,12 @@ class RentalController extends Controller
      */
     public function show(Rental $rental)
     {
-        $rental->load(['customer', 'staff']);
-
+        $rental->load(['customer', 'staff', 'inventory.film', 'payment']);
+        
         $this->logActivity(
             'view', 
-            "Visualizó detalles de renta #{$rental->rental_id}"
+            "Visualizó detalles de renta #{$rental->rental_id}",
+            ['rental_id' => $rental->rental_id]
         );
 
         return view('rentals.show', compact('rental'));
@@ -113,11 +123,12 @@ class RentalController extends Controller
      */
     public function edit(Rental $rental)
     {
-        $customers = Customer::active()->orderBy('first_name')->get();
-
+        $customers = Customer::where('active', 1)->orderBy('last_name')->get();
+        
         $this->logActivity(
             'view', 
-            "Accedió al formulario de edición de renta #{$rental->rental_id}"
+            "Accedió al formulario de edición de renta #{$rental->rental_id}",
+            ['rental_id' => $rental->rental_id]
         );
 
         return view('rentals.edit', compact('rental', 'customers'));
@@ -129,20 +140,35 @@ class RentalController extends Controller
     public function update(Request $request, Rental $rental)
     {
         $request->validate([
+            'rental_date' => 'required|date|before_or_equal:now',
             'customer_id' => 'required|exists:customer,customer_id',
+            'inventory_id' => 'required|exists:inventory,inventory_id',
+            'staff_id' => 'required|exists:staff,staff_id',
             'return_date' => 'nullable|date',
+            'mark_returned' => 'nullable|boolean',
         ]);
 
         $oldData = $rental->toArray();
         
-        $rental->update($request->only(['customer_id', 'return_date']));
+        $updateData = $request->only(['rental_date', 'customer_id', 'inventory_id', 'staff_id', 'return_date']);
+        
+        // Si mark_returned está marcado y no hay return_date, establecer la fecha actual
+        if ($request->mark_returned && !$rental->return_date) {
+            $updateData['return_date'] = now();
+        }
+        
+        // Siempre actualizar last_update
+        $updateData['last_update'] = now();
+        
+        $rental->update($updateData);
 
         $this->logActivity(
             'update', 
             "Actualizó renta #{$rental->rental_id}",
             [
                 'old_data' => $oldData,
-                'new_data' => $rental->fresh()->toArray()
+                'new_data' => $rental->fresh()->toArray(),
+                'marked_returned' => $request->mark_returned ? true : false
             ]
         );
 
@@ -167,6 +193,36 @@ class RentalController extends Controller
 
         return redirect()->route('rentals.index')
             ->with('success', 'Renta eliminada exitosamente.');
+    }
+
+    /**
+     * Mark a rental as returned.
+     */
+    public function markAsReturned(Rental $rental)
+    {
+        if ($rental->return_date) {
+            return redirect()->back()
+                ->with('warning', 'Esta renta ya fue marcada como devuelta.');
+        }
+
+        $rental->update([
+            'return_date' => now(),
+            'last_update' => now()
+        ]);
+
+        $this->logActivity(
+            'update',
+            "Marcó renta #{$rental->rental_id} como devuelta",
+            [
+                'rental_id' => $rental->rental_id,
+                'customer_id' => $rental->customer_id,
+                'return_date' => $rental->return_date
+            ],
+            'info'
+        );
+
+        return redirect()->back()
+            ->with('success', "Renta #{$rental->rental_id} marcada como devuelta exitosamente.");
     }
 
     /**
@@ -195,25 +251,26 @@ class RentalController extends Controller
      */
     public function catalog(Request $request)
     {
-        $query = Pelicula::with(['categorias', 'idiomas', 'actores']);
+        $query = Pelicula::query();
 
-        // Filtros de búsqueda
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('titulo', 'like', "%{$search}%")
-                  ->orWhere('sinopsis', 'like', "%{$search}%");
+        if ($request->filled('buscar')) {
+            $buscar = $request->buscar;
+            $query->where(function($q) use ($buscar) {
+                $q->where('titulo', 'like', "%{$buscar}%")
+                  ->orWhere('descripcion', 'like', "%{$buscar}%");
             });
         }
 
         if ($request->filled('categoria')) {
-            $query->whereHas('categorias', function($q) use ($request) {
-                $q->where('categorias.id', $request->categoria);
-            });
+            $query->where('categoria', $request->categoria);
         }
 
         if ($request->filled('anio')) {
             $query->where('anio', $request->anio);
+        }
+
+        if ($request->filled('rating')) {
+            $query->where('rating', $request->rating);
         }
 
         $peliculas = $query->orderBy('titulo')->paginate(12);
@@ -221,5 +278,21 @@ class RentalController extends Controller
         $this->logActivity('view', 'Navegó por el catálogo de películas');
 
         return view('rentals.catalog', compact('peliculas'));
+    }
+
+    /**
+     * Log activity for controller actions.
+     */
+    private function logActivity(string $actionType, string $description, array $properties = [], string $severity = 'info')
+    {
+        if (Auth::check()) {
+            ActivityLog::createLog([
+                'action_type' => $actionType === 'view' ? 'other' : $actionType,
+                'action_name' => $description,
+                'description' => $description,
+                'properties' => $properties,
+                'severity' => $severity,
+            ]);
+        }
     }
 }

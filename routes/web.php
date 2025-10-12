@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RentalController;
+use App\Http\Controllers\StoreController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -41,9 +42,13 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:empleado,administrador'])->group(function () {
         // Gestión de rentas
         Route::resource('rentals', RentalController::class);
+        Route::patch('/rentals/{rental}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
 
         // Gestión de clientes
         Route::resource('customers', CustomerController::class);
+        Route::patch('/customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])->name('customers.toggle-status');
+        Route::get('/customers/{customer}/confirm-delete', [CustomerController::class, 'confirmDelete'])->name('customers.confirm-delete');
+        Route::delete('/customers/{customer}/force-destroy', [CustomerController::class, 'forceDestroy'])->name('customers.force-destroy');
 
         // Ver logs de actividad (solo su tienda)
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
@@ -51,9 +56,14 @@ Route::middleware(['auth'])->group(function () {
 
     // === RUTAS SOLO PARA ADMINISTRADORES ===
     Route::middleware(['role:administrador'])->group(function () {
+        // Gestión de tiendas
+        Route::resource('stores', StoreController::class);
+        
         // Gestión de usuarios
         Route::resource('users', UserController::class);
         Route::patch('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+        Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::post('/users/{user}/force-logout', [UserController::class, 'forceLogout'])->name('users.force-logout');
 
         // Logs de actividad completos
         Route::get('/admin/activity-logs', [ActivityLogController::class, 'adminIndex'])->name('admin.activity-logs');

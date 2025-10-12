@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -226,21 +228,105 @@ class UserController extends Controller
         return redirect()->back()->with('success', "Usuario {$status} exitosamente");
     }
 
+    /**
+     * Reset user password to default.
+     */
+    public function resetPassword(User $user)
+    {
+        $defaultPassword = 'password123';
+        $user->update(['password' => Hash::make($defaultPassword)]);
+
+        ActivityLog::createLog([
+            'action_type' => 'user_update',
+            'action_name' => 'Resetear Contraseña',
+            'description' => "Reseteó la contraseña del usuario {$user->name}",
+            'loggable_type' => User::class,
+            'loggable_id' => $user->id,
+            'severity' => 'warning',
+        ]);
+
+        return redirect()->back()->with('success', "Contraseña reseteada exitosamente. Nueva contraseña: {$defaultPassword}");
+    }
+
+    /**
+     * Force logout user from all devices.
+     */
+    public function forceLogout(User $user)
+    {
+        // Invalidar todas las sesiones del usuario
+        $user->userSessions()->delete();
+        
+        // También podríamos invalidar tokens de API si los hay
+        $user->tokens()->delete();
+
+        ActivityLog::createLog([
+            'action_type' => 'other',
+            'action_name' => 'Cerrar Sesiones Forzado',
+            'description' => "Cerró todas las sesiones del usuario {$user->name}",
+            'loggable_type' => User::class,
+            'loggable_id' => $user->id,
+            'severity' => 'warning',
+        ]);
+
+        return redirect()->back()->with('success', 'Todas las sesiones del usuario han sido cerradas');
+    }
+
     // Eliminar usuario
     public function destroy(User $user)
     {
-        $userName = $user->name;
+        try {
+            // Verificar si es el usuario actual (no se puede auto-eliminar)
+            if ($user->id === Auth::id()) {
+                return redirect()->route('users.index')
+                    ->with('error', 'No puedes eliminar tu propio usuario.');
+            }
 
-        ActivityLog::createLog([
-            'action_type' => 'user_delete',
-            'action_name' => 'Eliminar Usuario',
-            'description' => "Eliminó el usuario: {$userName}",
-            'properties' => $user->toArray(),
-            'severity' => 'critical',
-        ]);
+            // Verificar si es el único administrador
+            if ($user->role === 'administrador') {
+                $adminCount = User::where('role', 'administrador')->where('is_active', true)->count();
+                if ($adminCount <= 1) {
+                    return redirect()->route('users.index')
+                        ->with('error', 'No se puede eliminar el único administrador del sistema.');
+                }
+            }
 
-        $user->delete();
+            $userName = $user->name;
+            $userData = [
+                'id' => $user->id,
+                'name' => $userName,
+                'email' => $user->email,
+                'role' => $user->role
+            ];
 
-        return redirect()->route('users.index')->with('success', 'Usuario eliminado exitosamente');
+            // Limpiar referencias en tablas relacionadas antes de eliminar
+            if ($user->customer_id) {
+                // Actualizar customer para remover la referencia al usuario
+                DB::table('customer')->where('customer_id', $user->customer_id)->update(['user_id' => null]);
+            }
+
+            if ($user->staff_id) {
+                // Actualizar staff para remover la referencia al usuario
+                DB::table('staff')->where('staff_id', $user->staff_id)->update(['user_id' => null]);
+            }
+
+            // Registrar la actividad antes de eliminar
+            ActivityLog::createLog([
+                'action_type' => 'user_delete',
+                'action_name' => 'Eliminar Usuario',
+                'description' => "Eliminó el usuario: {$userName} (ID: {$user->id}, Rol: {$user->role})",
+                'properties' => $userData,
+                'severity' => 'critical',
+            ]);
+
+            // Eliminar el usuario
+            $user->delete();
+
+            return redirect()->route('users.index')
+                ->with('success', "Usuario {$userName} eliminado exitosamente.");
+
+        } catch (\Exception $e) {
+            return redirect()->route('users.index')
+                ->with('error', 'Error al eliminar el usuario: ' . $e->getMessage());
+        }
     }
 }

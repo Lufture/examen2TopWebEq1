@@ -10,7 +10,7 @@
     <title>{{ config('app.name', 'Laravel') }}</title>
 
     <!-- Bootstrap Icons  -->
-    {{-- <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"> --}}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
     <!-- Fonts -->
     <link rel="dns-prefetch" href="//fonts.bunny.net">
@@ -33,7 +33,83 @@
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
                     <!-- Left Side Of Navbar -->
                     <ul class="navbar-nav me-auto">
+                        @auth
+                            <!-- Dashboard Link -->
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ route('home') }}">
+                                    <i class="bi bi-house-door"></i> Dashboard
+                                </a>
+                            </li>
 
+                            @if(auth()->user()->role === 'administrador')
+                                <!-- Admin CRUD Menu -->
+                                <li class="nav-item dropdown">
+                                    <a id="adminDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
+                                        <i class="bi bi-gear"></i> Administración
+                                    </a>
+                                    <div class="dropdown-menu" aria-labelledby="adminDropdown">
+                                        <a class="dropdown-item" href="{{ route('stores.index') }}">
+                                            <i class="bi bi-shop"></i> Tiendas
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('users.index') }}">
+                                            <i class="bi bi-people"></i> Usuarios
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('customers.index') }}">
+                                            <i class="bi bi-person-badge"></i> Clientes
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                        <a class="dropdown-item" href="{{ route('users.index') }}">
+                                            <i class="bi bi-person-gear"></i> Usuarios
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.activity-logs') }}">
+                                            <i class="bi bi-journal-text"></i> Logs de Actividad
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.sessions') }}">
+                                            <i class="bi bi-clock-history"></i> Sesiones Activas
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.reports') }}">
+                                            <i class="bi bi-graph-up"></i> Reportes
+                                        </a>
+                                    </div>
+                                </li>
+                            @endif
+
+                            @if(auth()->user()->role === 'empleado' || auth()->user()->role === 'administrador')
+                                <!-- Employee Menu -->
+                                <li class="nav-item dropdown">
+                                    <a id="employeeDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
+                                        <i class="bi bi-briefcase"></i> Operaciones
+                                    </a>
+                                    <div class="dropdown-menu" aria-labelledby="employeeDropdown">
+                                        <a class="dropdown-item" href="{{ route('rentals.index') }}">
+                                            <i class="bi bi-collection-play"></i> Gestión de Rentas
+                                        </a>
+                                        @if(auth()->user()->role === 'empleado')
+                                            <a class="dropdown-item" href="{{ route('customers.index') }}">
+                                                <i class="bi bi-person-badge"></i> Clientes
+                                            </a>
+                                        @endif
+                                        <a class="dropdown-item" href="{{ route('activity-logs.index') }}">
+                                            <i class="bi bi-journal-text"></i> Actividad
+                                        </a>
+                                    </div>
+                                </li>
+                            @endif
+
+                            @if(auth()->user()->role === 'cliente')
+                                <!-- Customer Menu -->
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{{ route('catalog') }}">
+                                        <i class="bi bi-film"></i> Catálogo
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{{ route('rentals.my') }}">
+                                        <i class="bi bi-collection-play"></i> Mis Rentas
+                                    </a>
+                                </li>
+                            @endif
+                        @endauth
                     </ul>
 
                     <!-- Right Side Of Navbar -->
@@ -54,14 +130,21 @@
                         @else
                             <li class="nav-item dropdown">
                                 <a id="navbarDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" v-pre>
-                                    {{ Auth::user()->name }}
+                                    <i class="bi bi-person-circle"></i> {{ Auth::user()->name }}
+                                    @if(Auth::user()->role)
+                                        <small class="text-muted">({{ ucfirst(Auth::user()->role) }})</small>
+                                    @endif
                                 </a>
 
                                 <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+                                    <a class="dropdown-item" href="{{ route('profile') }}">
+                                        <i class="bi bi-person"></i> Mi Perfil
+                                    </a>
+                                    <div class="dropdown-divider"></div>
                                     <a class="dropdown-item" href="{{ route('logout') }}"
                                         onclick="event.preventDefault();
                                                     document.getElementById('logout-form').submit();">
-                                        {{ __('Logout') }}
+                                        <i class="bi bi-box-arrow-right"></i> {{ __('Logout') }}
                                     </a>
 
                                     <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">

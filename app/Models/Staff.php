@@ -45,6 +45,11 @@ class Staff extends Model
         return $this->belongsTo(Store::class, 'store_id', 'store_id');
     }
 
+    public function managedStore()
+    {
+        return $this->hasOne(Store::class, 'manager_staff_id', 'staff_id');
+    }
+
     public function address()
     {
         return $this->belongsTo(Address::class, 'address_id', 'address_id');

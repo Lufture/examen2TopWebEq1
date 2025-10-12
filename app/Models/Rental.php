@@ -38,16 +38,15 @@ class Rental extends Model
         return $this->belongsTo(Staff::class, 'staff_id', 'staff_id');
     }
 
-    // TODO: Uncomment when Inventory and Payment models are created
-    // public function inventory()
-    // {
-    //     return $this->belongsTo(Inventory::class, 'inventory_id', 'inventory_id');
-    // }
+    public function inventory()
+    {
+        return $this->belongsTo(Inventory::class, 'inventory_id', 'inventory_id');
+    }
 
-    // public function payment()
-    // {
-    //     return $this->hasOne(Payment::class, 'rental_id', 'rental_id');
-    // }
+    public function payment()
+    {
+        return $this->hasOne(Payment::class, 'rental_id', 'rental_id');
+    }
 
     // Scopes
     public function scopeActive($query)

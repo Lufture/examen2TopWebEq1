@@ -141,6 +141,15 @@
                                                 @endif
                                             </button>
                                         </form>
+                                        <form method="POST" action="{{ route('users.destroy', $user) }}" style="display: inline;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" 
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    onclick="return confirm('⚠️ ¿Eliminar usuario {{ $user->name }}?\n\nEsta acción no se puede deshacer.')">
+                                                <i class="bi bi-trash"></i> Eliminar
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
