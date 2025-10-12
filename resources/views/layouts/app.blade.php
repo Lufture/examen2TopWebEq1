@@ -36,7 +36,7 @@
                         @auth
                             <!-- Dashboard Link -->
                             <li class="nav-item">
-                                <a class="nav-link" href="{{ route('home') }}">
+                                <a class="nav-link" href="{{ route('dashboard') }}">
                                     <i class="bi bi-house-door"></i> Dashboard
                                 </a>
                             </li>

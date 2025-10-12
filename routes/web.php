@@ -67,11 +67,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Dashboard principal (UNIFICADO)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    
+    // Compatibilidad con Laravel UI
+    Route::get('/home', function() {
+        return redirect()->route('dashboard');
+    })->name('home');
 
     // === RUTAS PARA CLIENTES ===
     Route::middleware(['role:cliente'])->group(function () {
-        // Route::get('/mis-rentas', [RentalController::class, 'myRentals'])->name('rentals.my');
-        // Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
+        Route::get('/mis-rentas', [RentalController::class, 'myRentals'])->name('rentals.my');
+        Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
     });
 
     // === RUTAS PARA EMPLEADOS ===

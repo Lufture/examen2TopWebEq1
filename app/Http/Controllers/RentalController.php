@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Rental;
-use App\Models\Customer;
-use App\Models\Pelicula;
 use App\Models\ActivityLog;
+use App\Models\Sakila\Rental;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Film;
+use App\Models\Sakila\Inventory;
+use App\Models\Sakila\Staff;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -85,21 +87,85 @@ class RentalController extends Controller
             'staff_id' => 'required|exists:staff,staff_id',
         ]);
 
+        // VALIDACIÓN 1: Verificar si el cliente tiene rentas pendientes
+        $pendingRentals = Rental::where('customer_id', $request->customer_id)
+            ->whereNull('return_date')
+            ->count();
+
+        if ($pendingRentals > 0) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'customer_id' => 'El cliente tiene ' . $pendingRentals . ' renta(s) pendiente(s). Debe devolver las películas antes de rentar nuevas.'
+                ]);
+        }
+
+        // VALIDACIÓN 2: Verificar disponibilidad del inventario
+        $inventory = Inventory::find($request->inventory_id);
+        if (!$inventory) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'inventory_id' => 'El inventario seleccionado no existe.'
+                ]);
+        }
+
+        // Verificar si ya está rentado
+        $alreadyRented = Rental::where('inventory_id', $request->inventory_id)
+            ->whereNull('return_date')
+            ->exists();
+
+        if ($alreadyRented) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'inventory_id' => 'Esta copia de la película ya está rentada. Por favor seleccione otra copia disponible.'
+                ]);
+        }
+
+        // VALIDACIÓN 3: Verificar que el staff esté activo
+        $staff = Staff::find($request->staff_id);
+        if (!$staff || !$staff->active) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'staff_id' => 'El empleado seleccionado no está activo.'
+                ]);
+        }
+
+        // VALIDACIÓN 4: Verificar que el cliente esté activo
+        $customer = Customer::find($request->customer_id);
+        if (!$customer || !$customer->active) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'customer_id' => 'El cliente seleccionado no está activo.'
+                ]);
+        }
+
+        // Si todas las validaciones pasan, crear la renta
         $rental = Rental::create([
             'rental_date' => now(),
             'customer_id' => $request->customer_id,
             'inventory_id' => $request->inventory_id,
             'staff_id' => $request->staff_id,
+            'return_date' => null,
+            'last_update' => now(),
         ]);
 
         $this->logActivity(
             'create',
             "Creó nueva renta #{$rental->rental_id}",
-            ['rental_id' => $rental->rental_id, 'customer_id' => $request->customer_id]
+            [
+                'rental_id' => $rental->rental_id,
+                'customer_id' => $request->customer_id,
+                'inventory_id' => $request->inventory_id,
+                'film_title' => $inventory->film->title ?? 'Película no encontrada'
+            ]
         );
 
         return redirect()->route('rentals.index')
-            ->with('success', 'Renta creada exitosamente.');
+            ->with('success', "Renta creada exitosamente. ID: {$rental->rental_id}");
     }
 
     /**
@@ -251,33 +317,35 @@ class RentalController extends Controller
      */
     public function catalog(Request $request)
     {
-        $query = Pelicula::query();
+        $query = Film::with(['categories', 'language']);
 
         if ($request->filled('buscar')) {
             $buscar = $request->buscar;
             $query->where(function($q) use ($buscar) {
-                $q->where('titulo', 'like', "%{$buscar}%")
-                  ->orWhere('descripcion', 'like', "%{$buscar}%");
+                $q->where('title', 'like', "%{$buscar}%")
+                  ->orWhere('description', 'like', "%{$buscar}%");
             });
         }
 
         if ($request->filled('categoria')) {
-            $query->where('categoria', $request->categoria);
+            $query->whereHas('categories', function($q) use ($request) {
+                $q->where('name', $request->categoria);
+            });
         }
 
         if ($request->filled('anio')) {
-            $query->where('anio', $request->anio);
+            $query->where('release_year', $request->anio);
         }
 
         if ($request->filled('rating')) {
             $query->where('rating', $request->rating);
         }
 
-        $peliculas = $query->orderBy('titulo')->paginate(12);
+        $films = $query->orderBy('title')->paginate(12);
 
         $this->logActivity('view', 'Navegó por el catálogo de películas');
 
-        return view('rentals.catalog', compact('peliculas'));
+        return view('rentals.catalog', compact('films'));
     }
 
     /**
