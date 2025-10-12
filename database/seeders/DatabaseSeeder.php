@@ -15,10 +15,9 @@ class DatabaseSeeder extends Seeder
         // Nota: Asume que Sakila ya está importada
         $this->command->info('ℹ️  Se asume que la base de datos Sakila ya está importada');
 
-        // Crear usuarios del sistema
         $this->call([
-            UserSeeder::class,
-            CatalogoDemoSeeder::class,
+            UserSeeder::class,          // Crear usuarios del sistema
+            SakilaCatalogSeeder::class, // Importar catálogo desde Sakila
         ]);
 
 
@@ -39,5 +38,7 @@ class DatabaseSeeder extends Seeder
         $this->command->info('');
         $this->command->info('  Otros usuarios usan: password123');
         $this->command->info('==========================================');
+
+        
     }
 }

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
-use App\Models\Customer;
+
+
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Rental;
 use App\Models\User;
 use App\Models\UserSession;
 use Illuminate\Http\Request;
