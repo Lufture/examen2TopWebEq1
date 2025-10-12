@@ -84,6 +84,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Gestión de rentas
         Route::resource('rentals', RentalController::class);
         Route::patch('/rentals/{rental}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
+        
+        // Funcionalidades adicionales de rentas
+        Route::get('/rentals/validate-customer', [RentalController::class, 'validateCustomer'])->name('rentals.validate-customer');
+        Route::get('/rentals/show-inventory', [RentalController::class, 'showInventory'])->name('rentals.show-inventory');
+        Route::post('/rentals/bulk-return', [RentalController::class, 'bulkReturn'])->name('rentals.bulk-return');
+        Route::post('/rentals/report', [RentalController::class, 'generateReport'])->name('rentals.report');
 
         // Gestión de clientes
         Route::resource('customers', CustomerController::class);

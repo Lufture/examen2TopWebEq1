@@ -159,7 +159,7 @@
                                                     name="staff_id" 
                                                     required>
                                                 <option value="">Seleccionar empleado...</option>
-                                                @foreach(\App\Models\Staff::where('active', 1)->orderBy('first_name')->get() as $staff)
+                                                @foreach(\App\Models\Sakila\Staff::where('active', 1)->orderBy('first_name')->get() as $staff)
                                                     <option value="{{ $staff->staff_id }}" 
                                                             {{ (old('staff_id', $rental->staff_id) == $staff->staff_id) ? 'selected' : '' }}>
                                                         {{ $staff->full_name }} (ID: {{ $staff->staff_id }})
@@ -192,7 +192,7 @@
                                                     name="customer_id" 
                                                     required>
                                                 <option value="">Seleccionar cliente...</option>
-                                                @foreach(\App\Models\Customer::where('active', 1)->orderBy('last_name')->get() as $customer)
+                                                @foreach(\App\Models\Sakila\Customer::where('active', 1)->orderBy('last_name')->get() as $customer)
                                                     <option value="{{ $customer->customer_id }}" 
                                                             {{ (old('customer_id', $rental->customer_id) == $customer->customer_id) ? 'selected' : '' }}
                                                             data-email="{{ $customer->email }}"
@@ -256,7 +256,7 @@
                                                     name="inventory_id" 
                                                     required>
                                                 <option value="">Seleccionar inventario...</option>
-                                                @foreach(\App\Models\Inventory::with('film')->get() as $inventory)
+                                                @foreach(\App\Models\Sakila\Inventory::with('film')->get() as $inventory)
                                                     <option value="{{ $inventory->inventory_id }}" 
                                                             {{ (old('inventory_id', $rental->inventory_id) == $inventory->inventory_id) ? 'selected' : '' }}
                                                             data-film="{{ $inventory->film ? $inventory->film->title : 'Sin título' }}"
@@ -391,9 +391,9 @@
                         @if($rental->customer)
                             @php
                                 $customerStats = [
-                                    'total_rentals' => \App\Models\Rental::where('customer_id', $rental->customer->customer_id)->count(),
-                                    'active_rentals' => \App\Models\Rental::where('customer_id', $rental->customer->customer_id)->whereNull('return_date')->count(),
-                                    'overdue_rentals' => \App\Models\Rental::where('customer_id', $rental->customer->customer_id)
+                                    'total_rentals' => \App\Models\Sakila\Rental::where('customer_id', $rental->customer->customer_id)->count(),
+                                    'active_rentals' => \App\Models\Sakila\Rental::where('customer_id', $rental->customer->customer_id)->whereNull('return_date')->count(),
+                                    'overdue_rentals' => \App\Models\Sakila\Rental::where('customer_id', $rental->customer->customer_id)
                                         ->whereNull('return_date')
                                         ->where('rental_date', '<', now()->subDays(3))
                                         ->count()

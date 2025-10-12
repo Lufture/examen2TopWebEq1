@@ -7,6 +7,8 @@ use App\Models\Sakila\Store;
 use App\Models\Sakila\Customer;
 use App\Models\Sakila\Rental;
 use App\Http\Controllers\Controller;
+
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +72,7 @@ class CustomerController extends Controller
      */
     public function create()
     {
-        $stores = Store::all();
+        $stores = Store::with('manager')->get();
 
         ActivityLog::createLog([
             'action_type' => 'other',
@@ -139,7 +141,7 @@ class CustomerController extends Controller
      */
     public function edit(Customer $customer)
     {
-        $stores = Store::all();
+        $stores = Store::with('manager')->get();
 
         ActivityLog::createLog([
             'action_type' => 'other',

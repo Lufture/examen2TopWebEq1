@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Store;
-use App\Models\Staff;
+use App\Models\Sakila\Store;
+use App\Models\Sakila\Staff;
 use App\Models\Address;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;

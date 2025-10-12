@@ -48,7 +48,7 @@
                                 <label for="store_id" class="form-label">Tienda</label>
                                 <select class="form-select" id="store_id" name="store_id">
                                     <option value="">Todas las tiendas</option>
-                                    @foreach(\App\Models\Store::all() as $store)
+                                    @foreach(\App\Models\Sakila\Store::all() as $store)
                                         <option value="{{ $store->store_id }}" 
                                                 {{ request('store_id') == $store->store_id ? 'selected' : '' }}>
                                             Tienda #{{ $store->store_id }}

@@ -63,7 +63,7 @@ class Staff extends Model
 
     public function payments()
     {
-        return $this->hasMany(Payment::class, 'staff_id', 'staff_id');
+        // return $this->hasMany(Payment::class, 'staff_id', 'staff_id');
     }
 
     // Scopes
