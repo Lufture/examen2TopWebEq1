@@ -2,14 +2,13 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogEmailVerificationSent;
 use App\Listeners\LogFailedLogin;
 use App\Listeners\LogPasswordReset;
 use App\Listeners\LogRegisteredUser;
 use App\Listeners\LogSuccessfulLogin;
 use App\Listeners\LogSuccessfulLogout;
-use App\Listeners\LogEmailVerificationSent;
 use App\Listeners\LogVerifiedEmail;
-use App\Listeners\LogPasswordResetRequested;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -26,37 +25,33 @@ class EventServiceProvider extends ServiceProvider
      * @var array<class-string, array<int, class-string>>
      */
     protected $listen = [
-        // ========================================
-        // EVENTOS DE AUTENTICACIÓN
-        // ========================================
-
-        // Evento cuando un usuario se registra
+        // Usuario registrado
         Registered::class => [
             LogRegisteredUser::class,
             LogEmailVerificationSent::class,
         ],
 
-        // Evento cuando un usuario verifica su email
+        // Email verificado
         Verified::class => [
             LogVerifiedEmail::class,
         ],
 
-        // Evento de login exitoso
+        // Login exitoso
         Login::class => [
             LogSuccessfulLogin::class,
         ],
 
-        // Evento de login fallido
+        // Login fallido
         Failed::class => [
             LogFailedLogin::class,
         ],
 
-        // Evento de logout
+        // Logout
         Logout::class => [
             LogSuccessfulLogout::class,
         ],
 
-        // Evento de reset de contraseña
+        // Contraseña restablecida
         PasswordReset::class => [
             LogPasswordReset::class,
         ],

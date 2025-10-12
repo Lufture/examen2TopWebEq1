@@ -2,24 +2,23 @@
 
 namespace App\Notifications;
 
-use App\Mail\VerifyEmailMailable;
-use Illuminate\Notifications\Notification;
+use Illuminate\Auth\Notifications\VerifyEmail as BaseVerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
 
-class VerifyEmailNotification extends Notification
+class VerifyEmailNotification extends BaseVerifyEmail
 {
-    /**
-     * Get the notification's delivery channels.
-     */
-    public function via(object $notifiable): array
+    public function toMail($notifiable)
     {
-        return ['mail'];
-    }
+        $verificationUrl = $this->verificationUrl($notifiable);
 
-    /**
-     * Get the mail representation of the notification.
-     */
-    public function toMail(object $notifiable): VerifyEmailMailable
-    {
-        return new VerifyEmailMailable($notifiable);
+        return (new MailMessage)
+            ->subject('Verifica tu Email - Sakila Rentals')
+            ->greeting("¡Hola {$notifiable->name}!")
+            ->line('Gracias por registrarte en Sakila Rentals.')
+            ->line('Por favor, haz clic en el botón de abajo para verificar tu email.')
+            ->action('Verificar Email', $verificationUrl)
+            ->line('Este enlace expira en 24 horas.')
+            ->line('Si no creaste esta cuenta, puedes ignorar este correo.')
+            ->salutation('Saludos, Equipo de Sakila Rentals');
     }
 }
