@@ -3,66 +3,92 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
-use App\Models\Customer;
-use App\Models\Store;
-use Illuminate\Http\Request;
+use App\Models\Sakila\Store;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Rental;
+use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
 
 class CustomerController extends Controller
 {
 
-    /**
-     * Display a listing of the customers.
-     */
     public function index(Request $request)
     {
-        $user = Auth::user();
-        $query = Customer::with(['store']);
+        $user  = Auth::user();
+        $query = Customer::with('store');
 
-        // Si es empleado, solo ver clientes de su tienda
-        if ($user->role === 'empleado') {
-            $query->byStore($user->store_id);
+        // --- Resolver tienda efectiva (opcional) ---
+        $effectiveStoreId = null;
+        if ($user?->role === 'empleado' && $user?->store_id) {
+            $effectiveStoreId = (int) $user->store_id;
+        } elseif ($request->filled('store_id')) {
+            $effectiveStoreId = (int) $request->store_id;
         }
+        $query->when($effectiveStoreId, fn($q, $sid) => $q->where('store_id', $sid));
 
-        // Filtros
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+        // --- Filtros ---
+        // 1) nombre / search (ambos soportados)
+        $nombre = trim((string)$request->query('nombre', ''));
+        $search = trim((string)$request->query('search', ''));
+        $nameTerm = $nombre !== '' ? $nombre : $search;
+
+        if ($nameTerm !== '') {
+            $term = "%{$nameTerm}%";
+            $query->where(function ($q) use ($term) {
+                $q->where('first_name', 'like', $term)
+                    ->orWhere('last_name',  'like', $term)
+                    // opcional: buscar nombre completo
+                    ->orWhereRaw("CONCAT(first_name,' ',last_name) LIKE ?", [$term]);
             });
         }
 
+        // 2) email
+        if ($request->filled('email')) {
+            $e = trim($request->email);
+            $query->where('email', 'like', "%{$e}%");
+        }
+
+        // 3) store_id del formulario (solo si NO forzamos tienda por empleado)
+        if (!$effectiveStoreId && $request->filled('store_id')) {
+            $query->where('store_id', (int)$request->store_id);
+        }
+
+        // 4) activo (si lo usas)
         if ($request->filled('active')) {
-            if ($request->active === '1') {
-                $query->active();
-            } else {
-                $query->where('active', false);
-            }
+            $query->where('active', $request->active === '1');
         }
 
-        if ($request->filled('store_id')) {
-            $query->where('store_id', $request->store_id);
-        }
+        $perPage   = (int) $request->get('per_page', 15);
+        $customers = $query->orderBy('first_name')
+            ->paginate($perPage)
+            ->withQueryString();
 
-        $perPage = $request->get('per_page', 15); // Por defecto 15 por página
-        $customers = $query->orderBy('first_name')->paginate($perPage);
+        // para el badge
+        $currentStore = $effectiveStoreId
+            ? Store::with('address')->find($effectiveStoreId)
+            : null;
+
+        $stores     = Store::with('address')->orderBy('store_id')->get(['store_id', 'address_id']);
+        $isEmployee = ($user?->role === 'empleado');
 
         ActivityLog::createLog([
             'action_type' => 'other',
             'action_name' => 'Visualizar Clientes',
             'description' => 'Visualizó lista de clientes',
-            'severity' => 'info',
+            'severity'    => 'info',
+            'properties'  => ['filters' => $request->all()],
         ]);
 
-        return view('customers.index', compact('customers'));
+        return view('customers.index', compact('customers', 'stores', 'isEmployee', 'currentStore'));
     }
 
-    /**
-     * Show the form for creating a new customer.
-     */
+
+
     public function create()
     {
         $stores = Store::all();
@@ -82,33 +108,86 @@ class CustomerController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'first_name' => 'required|string|max:45',
-            'last_name' => 'required|string|max:45',
-            'email' => 'required|email|unique:customer,email',
-            'store_id' => 'required|exists:store,store_id',
-            'address_id' => 'required|integer',
-        ]);
+        // Si el usuario es empleado y tiene store fija, la imponemos
+        if (Auth::user()?->role === 'empleado' && Auth::user()?->store_id) {
+            $request->merge(['store_id' => Auth::user()->store_id]);
+        }
+
+        $rules = [
+            'store_id'   => ['required', 'integer', Rule::exists('store', 'store_id')],
+            'first_name' => ['required', 'string', 'max:45'],
+            'last_name'  => ['required', 'string', 'max:45'],
+            'email'      => ['nullable', 'email', 'max:50', Rule::unique('customer', 'email')],
+            'active'     => ['nullable', 'boolean'],
+
+            // Camino A: address_id existente
+            'address_id' => ['nullable', 'integer', Rule::exists('address', 'address_id')],
+
+            // Camino B: crear dirección inline si NO viene address_id
+            'address'     => ['required_without:address_id', 'nullable', 'string', 'max:50'],
+            'address2'    => ['nullable', 'string', 'max:50'],
+            'district'    => ['required_with:address', 'nullable', 'string', 'max:20'],
+            'city_id'     => ['required_with:address', 'nullable', 'integer', Rule::exists('city', 'city_id')],
+            'postal_code' => ['nullable', 'string', 'max:10'],
+            'phone'       => ['nullable', 'string', 'max:20'],
+        ];
+
+        // Por si en un futuro se agrega CURP a la tabla customer
+        if (Schema::hasColumn('customer', 'curp')) {
+            $rules['curp'] = [
+                'nullable',
+                'string',
+                'max:18',
+                'regex:/^[A-Z]{4}\d{6}[HM][A-Z]{5}\d{2}$/i',
+                Rule::unique('customer', 'curp')
+            ];
+        }
+
+        $data = $request->validate($rules);
+
+        // Resolver address_id (usar el que llega o crear uno nuevo)
+        $addressId = $data['address_id'] ?? null;
+
+        if (!$addressId) {
+            $payload = [
+                'address'     => $data['address'],
+                'address2'    => $data['address2'] ?? null,
+                'district'    => $data['district'],
+                'city_id'     => (int) $data['city_id'],
+                'postal_code' => $data['postal_code'] ?? null,
+                'phone'       => $data['phone'] ?? null,
+                'last_update' => now(),
+            ];
+            // Si address.location es NOT NULL en el esquema, setea un POINT dummy
+            if (Schema::hasColumn('address', 'location')) {
+                $payload['location'] = DB::raw('POINT(0,0)');
+            }
+
+            $addressId = DB::table('address')->insertGetId($payload);
+        }
 
         $customer = Customer::create([
-            'first_name' => $request->first_name,
-            'last_name' => $request->last_name,
-            'email' => $request->email,
-            'store_id' => $request->store_id,
-            'address_id' => $request->address_id,
-            'active' => true,
+            'store_id'    => (int) $data['store_id'],
+            'first_name'  => $data['first_name'],
+            'last_name'   => $data['last_name'],
+            'email'       => $data['email'] ?? null,
+            'address_id'  => $addressId,
+            'active'      => array_key_exists('active', $data) ? (bool)$data['active'] : true,
             'create_date' => now(),
+            'last_update' => now(),
+            // 'curp'     => isset($data['curp']) ? strtoupper($data['curp']) : null, // para futura implementación
         ]);
 
         ActivityLog::createLog([
             'action_type' => 'other',
             'action_name' => 'Crear Cliente',
             'description' => "Creó nuevo cliente: {$customer->full_name}",
-            'metadata' => ['customer_id' => $customer->customer_id],
-            'severity' => 'info',
+            'severity'    => 'info',
+            'properties'  => ['customer_id' => $customer->customer_id],
         ]);
 
-        return redirect()->route('customers.index')
+        return redirect()
+            ->route('customers.index')
             ->with('success', 'Cliente creado exitosamente.');
     }
 
@@ -163,8 +242,12 @@ class CustomerController extends Controller
         $oldData = $customer->toArray();
 
         $customer->update($request->only([
-            'first_name', 'last_name', 'email', 'store_id',
-            'address_id', 'active'
+            'first_name',
+            'last_name',
+            'email',
+            'store_id',
+            'address_id',
+            'active'
         ]));
 
         ActivityLog::createLog([
@@ -228,7 +311,6 @@ class CustomerController extends Controller
 
             return redirect()->route('customers.index')
                 ->with('success', "Cliente {$customerName} eliminado exitosamente.");
-
         } catch (\Exception $e) {
             return redirect()->route('customers.index')
                 ->with('error', 'Error al eliminar el cliente: ' . $e->getMessage());
@@ -311,7 +393,6 @@ class CustomerController extends Controller
 
             return redirect()->route('customers.index')
                 ->with('success', "Cliente {$customerName} y todo su historial eliminado exitosamente ({$deletedRentals} rentas, {$deletedPayments} pagos).");
-
         } catch (\Exception $e) {
             return redirect()->route('customers.index')
                 ->with('error', 'Error al eliminar el cliente y su historial: ' . $e->getMessage());
@@ -332,21 +413,61 @@ class CustomerController extends Controller
             ActivityLog::createLog([
                 'action' => 'user_update',
                 'description' => "Estado del cliente {$customer->full_name} cambiado de " .
-                               ($oldStatus ? 'activo' : 'inactivo') . " a " .
-                               ($customer->active ? 'activo' : 'inactivo'),
+                    ($oldStatus ? 'activo' : 'inactivo') . " a " .
+                    ($customer->active ? 'activo' : 'inactivo'),
                 'table_name' => 'customer',
                 'record_id' => $customer->customer_id
             ]);
 
             $message = $customer->active ?
-                       "Cliente {$customer->full_name} activado correctamente." :
-                       "Cliente {$customer->full_name} desactivado correctamente.";
+                "Cliente {$customer->full_name} activado correctamente." :
+                "Cliente {$customer->full_name} desactivado correctamente.";
 
             return redirect()->route('customers.show', $customer)->with('success', $message);
-
         } catch (\Exception $e) {
             return redirect()->route('customers.show', $customer)
-                           ->with('error', 'Error al cambiar el estado del cliente: ' . $e->getMessage());
+                ->with('error', 'Error al cambiar el estado del cliente: ' . $e->getMessage());
         }
     }
+
+    // Historial de rentas por sucursal con filtros
+    public function rentalHistory(Request $req)
+    {
+        $data = $req->validate([
+            'store_id'     => ['required', 'integer', Rule::exists('store', 'store_id')],
+            'customer_id'  => ['nullable', 'integer', Rule::exists('customer', 'customer_id')],
+            'email'        => ['nullable', 'email'],
+            'nombre'       => ['nullable', 'string', 'max:90'],
+            'fecha_inicio' => ['nullable', 'date'],
+            'fecha_fin'    => ['nullable', 'date'],
+        ]);
+
+        $history = Rental::query()
+            ->with([
+                'inventory.film:film_id,title',
+                'customer:customer_id,first_name,last_name,email',
+            ])
+            ->whereHas('inventory', fn($i) => $i->where('store_id', $data['store_id']))
+            ->when($data['customer_id'] ?? null, fn($q, $v) => $q->where('customer_id', $v))
+            ->when(($data['customer_id'] ?? null) === null && ($data['email'] ?? null),
+                fn($q, $v) => $q->whereHas('customer', fn($c) => $c->where('email', $v))
+            )
+            ->when(($data['customer_id'] ?? null) === null && ($data['email'] ?? null) === null && ($data['nombre'] ?? null),
+                fn($q, $v) => $q->whereHas('customer', fn($c) => $c->where('first_name', 'like', "%{$v}%")
+                    ->orWhere('last_name', 'like', "%{$v}%"))
+            )
+            ->when($data['fecha_inicio'] ?? null, fn($q, $v) => $q->whereDate('rental_date', '>=', $v))
+            ->when($data['fecha_fin'] ?? null,    fn($q, $v) => $q->whereDate('rental_date', '<=', $v))
+            ->withSum('payments as paid_amount', 'amount')  // 👈 suma de pagos
+            ->orderByDesc('rental_date')
+            ->paginate(20)
+            ->withQueryString();
+
+        return $req->wantsJson()
+            ? response()->json($history)
+            : view('customers.history', compact('history'));
+    }
+
+    // AJAX: Validar duplicados por email o CURP (Por el momento no hay curp)
+    // public function validateDuplicate(Request $req){}
 }

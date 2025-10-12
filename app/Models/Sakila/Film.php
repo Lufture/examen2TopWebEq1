@@ -1,11 +1,18 @@
 <?php
-// app/Models/Sakila/Film.php
+
 namespace App\Models\Sakila;
 
-class Film extends SakilaModel
+use Illuminate\Database\Eloquent\Model;
+
+class Film extends Model
 {
     protected $table = 'film';
     protected $primaryKey = 'film_id';
+    public $timestamps = false;
+
+    protected $fillable = [
+        'title','description','release_year','language_id','length','rating','last_update'
+    ];
 
     public function language()   { return $this->belongsTo(Language::class, 'language_id', 'language_id'); }
     public function categories() { return $this->belongsToMany(Category::class, 'film_category', 'film_id', 'category_id'); }

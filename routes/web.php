@@ -74,12 +74,37 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // === RUTAS PARA EMPLEADOS ===
-    Route::middleware(['role:empleado,administrador'])->group(function () {
+    Route::middleware(['role:empleado'])->group(function () {
         // Gestión de rentas
         // Route::resource('rentals', RentalController::class);
 
         // Gestión de clientes
-        // Route::resource('customers', CustomerController::class);
+        Route::prefix('staff/customers')->name('customers.')->group(function () {
+            // Listado + filtros
+            Route::get('/', [CustomerController::class, 'index'])->name('index');
+
+            // formularios de UI
+            Route::get('/crear', fn() => view('customers.create', [
+                'stores' => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get()
+            ]))->name('create');
+
+            Route::get('/{customer}/editar', function (\App\Models\Sakila\Customer $customer) {
+                return view('customers.edit', [
+                    'customer' => $customer->load(['store', 'address']),
+                    'stores'   => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get(),
+                ]);
+            })->name('edit');
+
+            // Altas y edición
+            Route::post('/',           [CustomerController::class, 'store'])->name('store');
+            Route::put('/{customer}',  [CustomerController::class, 'update'])->name('update');
+
+            // Historial por sucursal
+            Route::get('/history',   [CustomerController::class, 'rentalHistory'])->name('history');
+
+            // Validación de duplicados (AJAX)
+            Route::get('/validate',     [CustomerController::class, 'validateDuplicate'])->name('validate');
+        });
 
         // Ver logs de actividad (solo su tienda)
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
