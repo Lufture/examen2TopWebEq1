@@ -39,6 +39,5 @@ class DatabaseSeeder extends Seeder
         $this->command->info('  Otros usuarios usan: password123');
         $this->command->info('==========================================');
 
-        
     }
 }

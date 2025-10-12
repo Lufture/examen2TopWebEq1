@@ -1,34 +1,71 @@
 <?php
 
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RentalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+
+use Illuminate\Support\Facades\Mail;
+
 use App\Http\Controllers\CatalogUIController;
 use App\Http\Controllers\AdminCatalogController;
 
-// Rutas públicas
+// ========================================
+// RUTAS PÚBLICAS
+// ========================================
 Route::get('/', function () {
     return view('welcome');
 });
 
-// Rutas de autenticación (Laravel UI)
-Auth::routes();
+// ========================================
+// RUTAS DE AUTENTICACIÓN (Laravel UI)
+// ========================================
 
-// Rutas protegidas (requieren autenticación)
-Route::middleware(['auth'])->group(function () {
+// Deshabilitar verificación automática de Laravel UI
+Auth::routes(['verify' => false]);
 
-    // Dashboard principal
-    Route::get('/home', [DashboardController::class, 'index'])->name('home');
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+// ========================================
+// RUTAS DE VERIFICACIÓN DE EMAIL (Personalizadas)
+// ========================================
 
-    // Perfil de usuario
+Route::middleware('auth')->group(function () {
+    // Mostrar página de verificación pendiente
+    Route::get('/email/verify', [VerifyEmailController::class, 'show'])
+        ->name('verification.notice');
+
+    // Verificar email con link firmado
+    Route::get('/email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+
+    // Reenviar correo de verificación
+    Route::post('/email/verification-notification', [VerifyEmailController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+});
+
+// ========================================
+// PERFIL (Accesible sin verificación)
+// ========================================
+
+Route::middleware('auth')->group(function () {
     Route::get('/profile', [UserController::class, 'profile'])->name('profile');
     Route::put('/profile', [UserController::class, 'updateProfile'])->name('profile.update');
     Route::put('/profile/password', [UserController::class, 'updatePassword'])->name('profile.password');
+});
+
+// ========================================
+// RUTAS PROTEGIDAS (Auth + Verified)
+// ========================================
+
+Route::middleware(['auth', 'verified'])->group(function () {
+
+    // Dashboard principal (UNIFICADO)
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // === RUTAS PARA CLIENTES ===
     Route::middleware(['role:cliente'])->group(function () {
@@ -50,6 +87,9 @@ Route::middleware(['auth'])->group(function () {
 
     // === RUTAS SOLO PARA ADMINISTRADORES ===
     Route::middleware(['role:administrador'])->group(function () {
+        // Gestión de tiendas
+        Route::resource('stores', StoreController::class);
+
         // Gestión de usuarios
         Route::resource('users', UserController::class);
         Route::patch('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
@@ -58,12 +98,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/activity-logs', [ActivityLogController::class, 'adminIndex'])->name('admin.activity-logs');
         Route::get('/admin/activity-logs/{log}', [ActivityLogController::class, 'show'])->name('admin.activity-logs.show');
         Route::delete('/admin/activity-logs/{log}', [ActivityLogController::class, 'destroy'])->name('admin.activity-logs.destroy');
-
-        // Sesiones activas
         Route::get('/admin/sessions', [ActivityLogController::class, 'activeSessions'])->name('admin.sessions');
         Route::delete('/admin/sessions/{session}', [ActivityLogController::class, 'terminateSession'])->name('admin.sessions.terminate');
-
-        // Reportes
         Route::get('/admin/reports', [ActivityLogController::class, 'reports'])->name('admin.reports');
         Route::get('/admin/reports/export', [ActivityLogController::class, 'exportLogs'])->name('admin.reports.export');
 
@@ -93,17 +129,34 @@ Route::middleware(['auth'])->group(function () {
     });
 });
 
-// Ruta de prueba para verificar auditoría
-Route::middleware(['auth'])->get('/test-log', function () {
-    \App\Models\ActivityLog::createLog([
-        'action_type' => 'other',
-        'action_name' => 'Prueba de Log',
-        'description' => 'Esto es una prueba del sistema de auditoría',
-        'severity' => 'info',
-    ]);
+// ========================================
+// RUTAS DE PRUEBA (Solo desarrollo)
+// ========================================
 
-    return redirect()->back()->with('success', 'Log de prueba creado exitosamente');
-});
 
-Route::get('/catalog', [CatalogUIController::class, 'index'])->name('catalog.index');
-Route::get('/catalog/film/{id}', [CatalogUIController::class, 'show'])->name('catalog.show');
+if (app()->environment('local')) {
+    Route::get('/test-email', function () {
+        Mail::raw('Test email content', function ($message) {
+            $message->to(env('MAIL_TO_TEST'))
+                ->subject('Test Email');
+        });
+        return 'Test email sent!';
+    });
+
+    Route::middleware(['auth'])->get('/test-log', function () {
+        \App\Models\ActivityLog::create([
+            'user_id' => auth()->id(),
+            'action_type' => 'other',
+            'action_name' => 'Prueba de Log',
+            'description' => 'Esto es una prueba del sistema de auditoría',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'severity' => 'info',
+        ]);
+
+        return redirect()->back()->with('success', 'Log de prueba creado exitosamente');
+    });
+
+    Route::get('/catalog', [CatalogUIController::class, 'index'])->name('catalog.index');
+    Route::get('/catalog/film/{id}', [CatalogUIController::class, 'show'])->name('catalog.show');
+}
