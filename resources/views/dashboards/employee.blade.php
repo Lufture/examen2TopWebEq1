@@ -24,7 +24,7 @@
             <div class="card text-white bg-success mb-3">
                 <div class="card-body">
                     <h5 class="card-title">Clientes de la Tienda</h5>
-                    <h2 class="mb-0">{{ $stats['store_customers'] }}</h2>
+                    {{-- <h2 class="mb-0">{{ $stats['store_customers'] }}</h2> --}}
                     <small>Clientes activos</small>
                 </div>
             </div>
@@ -33,7 +33,7 @@
             <div class="card text-white bg-info mb-3">
                 <div class="card-body">
                     <h5 class="card-title">Mis Acciones Hoy</h5>
-                    <h2 class="mb-0">{{ $stats['my_actions_today'] }}</h2>
+                    {{-- <h2 class="mb-0">{{ $stats['my_actions_today'] }}</h2> --}}
                     <small>Actividades registradas</small>
                 </div>
             </div>
