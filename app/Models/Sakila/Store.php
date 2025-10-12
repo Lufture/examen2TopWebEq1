@@ -1,36 +1,30 @@
 <?php
+// app/Models/Sakila/Store.php
+namespace App\Models\Sakila;
 
-namespace App\Models;
+use App\Models\Sakila\Staff;
+use App\Models\Sakila\Customer;
 
-use Illuminate\Database\Eloquent\Model;
-
-class Store extends Model
+class Store extends SakilaModel
 {
     protected $table = 'store';
     protected $primaryKey = 'store_id';
     public $timestamps = false;
-
     protected $fillable = [
         'manager_staff_id',
         'address_id',
     ];
+
+    public function address()
+    {
+        return $this->belongsTo(Address::class, 'address_id', 'address_id');
+    }
 
     protected function casts(): array
     {
         return [
             'last_update' => 'datetime',
         ];
-    }
-
-    // Relaciones
-    public function manager()
-    {
-        return $this->belongsTo(Staff::class, 'manager_staff_id', 'staff_id');
-    }
-
-    public function address()
-    {
-        return $this->belongsTo(Address::class, 'address_id', 'address_id');
     }
 
     public function staff()

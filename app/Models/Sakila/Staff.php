@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Models;
 
+namespace App\Models\Sakila;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\User;
 
 class Staff extends Model
 {

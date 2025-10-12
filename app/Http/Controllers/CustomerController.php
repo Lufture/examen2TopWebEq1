@@ -66,7 +66,7 @@ class CustomerController extends Controller
     public function create()
     {
         $stores = Store::all();
-        
+
         ActivityLog::createLog([
             'action_type' => 'other',
             'action_name' => 'Crear Cliente',
@@ -161,9 +161,9 @@ class CustomerController extends Controller
         ]);
 
         $oldData = $customer->toArray();
-        
+
         $customer->update($request->only([
-            'first_name', 'last_name', 'email', 'store_id', 
+            'first_name', 'last_name', 'email', 'store_id',
             'address_id', 'active'
         ]));
 
@@ -254,10 +254,10 @@ class CustomerController extends Controller
         $totalAmount = $payments->sum('amount');
 
         return view('customers.confirm-delete', compact(
-            'customer', 
-            'activeRentals', 
-            'returnedRentals', 
-            'payments', 
+            'customer',
+            'activeRentals',
+            'returnedRentals',
+            'payments',
             'totalAmount'
         ));
     }
@@ -331,14 +331,14 @@ class CustomerController extends Controller
             // Log the activity
             ActivityLog::createLog([
                 'action' => 'user_update',
-                'description' => "Estado del cliente {$customer->full_name} cambiado de " . 
-                               ($oldStatus ? 'activo' : 'inactivo') . " a " . 
+                'description' => "Estado del cliente {$customer->full_name} cambiado de " .
+                               ($oldStatus ? 'activo' : 'inactivo') . " a " .
                                ($customer->active ? 'activo' : 'inactivo'),
                 'table_name' => 'customer',
                 'record_id' => $customer->customer_id
             ]);
 
-            $message = $customer->active ? 
+            $message = $customer->active ?
                        "Cliente {$customer->full_name} activado correctamente." :
                        "Cliente {$customer->full_name} desactivado correctamente.";
 

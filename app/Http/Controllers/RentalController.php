@@ -68,7 +68,7 @@ class RentalController extends Controller
     public function create()
     {
         $customers = Customer::where('active', 1)->orderBy('last_name')->get();
-        
+
         $this->logActivity('view', 'Accedió al formulario de nueva renta');
 
         return view('rentals.create', compact('customers'));
@@ -93,7 +93,7 @@ class RentalController extends Controller
         ]);
 
         $this->logActivity(
-            'create', 
+            'create',
             "Creó nueva renta #{$rental->rental_id}",
             ['rental_id' => $rental->rental_id, 'customer_id' => $request->customer_id]
         );
@@ -108,9 +108,9 @@ class RentalController extends Controller
     public function show(Rental $rental)
     {
         $rental->load(['customer', 'staff', 'inventory.film', 'payment']);
-        
+
         $this->logActivity(
-            'view', 
+            'view',
             "Visualizó detalles de renta #{$rental->rental_id}",
             ['rental_id' => $rental->rental_id]
         );
@@ -124,9 +124,9 @@ class RentalController extends Controller
     public function edit(Rental $rental)
     {
         $customers = Customer::where('active', 1)->orderBy('last_name')->get();
-        
+
         $this->logActivity(
-            'view', 
+            'view',
             "Accedió al formulario de edición de renta #{$rental->rental_id}",
             ['rental_id' => $rental->rental_id]
         );
@@ -149,21 +149,21 @@ class RentalController extends Controller
         ]);
 
         $oldData = $rental->toArray();
-        
+
         $updateData = $request->only(['rental_date', 'customer_id', 'inventory_id', 'staff_id', 'return_date']);
-        
+
         // Si mark_returned está marcado y no hay return_date, establecer la fecha actual
         if ($request->mark_returned && !$rental->return_date) {
             $updateData['return_date'] = now();
         }
-        
+
         // Siempre actualizar last_update
         $updateData['last_update'] = now();
-        
+
         $rental->update($updateData);
 
         $this->logActivity(
-            'update', 
+            'update',
             "Actualizó renta #{$rental->rental_id}",
             [
                 'old_data' => $oldData,
@@ -185,7 +185,7 @@ class RentalController extends Controller
         $rental->delete();
 
         $this->logActivity(
-            'delete', 
+            'delete',
             "Eliminó renta #{$rentalId}",
             ['deleted_rental_id' => $rentalId],
             'warning'
@@ -231,7 +231,7 @@ class RentalController extends Controller
     public function myRentals()
     {
         $user = Auth::user();
-        
+
         if (!$user->customer_id) {
             abort(403, 'No tienes un perfil de cliente asociado.');
         }

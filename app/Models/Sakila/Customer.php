@@ -1,8 +1,11 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Sakila;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Sakila\Address;
+use App\Models\Sakila\Rental;
+use App\Models\User;
 
 class Customer extends Model
 {
@@ -52,7 +55,7 @@ class Customer extends Model
 
     public function payments()
     {
-        return $this->hasMany(Payment::class, 'customer_id', 'customer_id');
+        // return $this->hasMany(Payment::class, 'customer_id', 'customer_id');
     }
 
     // Scopes

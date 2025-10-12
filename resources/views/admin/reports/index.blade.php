@@ -164,10 +164,10 @@
                                             <td>
                                                 <div class="progress" style="height: 25px;">
                                                     <div class="progress-bar" role="progressbar"
-                                                         style="width: {{ ($day->count / $maxCount) * 100 }}%;"
-                                                         aria-valuenow="{{ $day->count }}"
-                                                         aria-valuemin="0"
-                                                         aria-valuemax="{{ $maxCount }}">
+                                                        style="width: {{ ($day->count / $maxCount) * 100 }}%;"
+                                                        aria-valuenow="{{ $day->count }}"
+                                                        aria-valuemin="0"
+                                                        aria-valuemax="{{ $maxCount }}">
                                                         {{ $day->count }}
                                                     </div>
                                                 </div>

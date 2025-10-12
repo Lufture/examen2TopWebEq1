@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Models\Customer;
-use App\Models\Staff;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Staff;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -24,7 +24,7 @@ class UserSeeder extends Seeder
                 'staff_id' => $adminStaff->staff_id,
                 'store_id' => $adminStaff->store_id,
                 'is_active' => true,
-                'email_verified_at' => now(),
+                'email_verified_at' => now(), // Admin ya verificado
             ]);
 
             // Actualizar staff con user_id

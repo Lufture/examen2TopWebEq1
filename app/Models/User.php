@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Staff;
+use App\Models\Sakila\Store;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable, HasApiTokens;
 
@@ -75,7 +79,7 @@ class User extends Authenticatable
         return $query->where('role', $role);
     }
 
-    // Métodos auxiliares
+    // Métodos de roles
     public function isCliente()
     {
         return $this->role === 'cliente';
@@ -119,5 +123,17 @@ class User extends Authenticatable
         }
 
         return $this->name;
+    }
+
+    // IMPORTANTE: Enviar notificación de verificación personalizada
+    public function sendEmailVerificationNotification()
+    {
+        $this->notify(new \App\Notifications\VerifyEmailNotification());
+    }
+
+    // IMPORTANTE: Enviar notificación de reset de contraseña personalizada
+    public function sendPasswordResetNotification($token)
+    {
+        $this->notify(new \App\Notifications\ResetPasswordNotification($token));
     }
 }
