@@ -19,3 +19,10 @@ class Film extends Model
     public function actors()     { return $this->belongsToMany(Actor::class, 'film_actor', 'film_id', 'actor_id'); }
     public function inventories(){ return $this->hasMany(Inventory::class, 'film_id', 'film_id'); }
 }
+
+
+
+
+
+
+

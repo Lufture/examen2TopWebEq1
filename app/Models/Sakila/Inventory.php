@@ -38,18 +38,17 @@ class Inventory extends Model
     }
 
     /**
-     * Scope for available inventory (not currently rented)
-     */
-    public function scopeAvailable($query)
-    {
-        return $query->whereDoesntHave('openRentals');
-    }
-
-    /**
      * Check if this inventory item is currently available
      */
     public function isAvailable()
     {
         return $this->openRentals()->count() === 0;
     }
+    public function scopeAvailable($query)
+    {
+    return $query->whereDoesntHave('rentals', function($q) {
+            $q->whereNull('return_date');
+        });
+    }
 }
+

@@ -10,6 +10,7 @@ use App\Http\Controllers\StoreController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ClientRentalController;
 
 use Illuminate\Support\Facades\Mail;
 
@@ -68,24 +69,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Dashboard principal (UNIFICADO)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    
+
     // Compatibilidad con Laravel UI
     Route::get('/home', function() {
         return redirect()->route('dashboard');
     })->name('home');
 
     // === RUTAS PARA CLIENTES ===
-    Route::middleware(['role:cliente'])->group(function () {
-        Route::get('/mis-rentas', [RentalController::class, 'myRentals'])->name('rentals.my');
-        Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
-    });
+Route::middleware(['auth', 'verified', 'role:cliente'])->prefix('cliente')->name('client.')->group(function () {
 
+    // Catálogo de películas
+    Route::get('/catalogo', [ClientRentalController::class, 'catalog'])->name('catalog');
+
+    // Ver detalles de película
+    Route::get('/pelicula/{film}', [ClientRentalController::class, 'showFilm'])->name('film.show');
+
+    // Proceso de renta
+    Route::get('/rentar/{film}/confirmar', [ClientRentalController::class, 'confirmRental'])->name('rental.confirm');
+    Route::post('/rentar/{film}/procesar', [ClientRentalController::class, 'processRental'])->name('rental.process');
+    Route::get('/renta/{rentalId}/exito', [ClientRentalController::class, 'rentalSuccess'])->name('rental-success');
+
+    // Mis rentas
+    Route::get('/mis-rentas', [ClientRentalController::class, 'myRentals'])->name('my-rentals');
+    Route::get('/mis-rentas/{rental}', [ClientRentalController::class, 'showRental'])->name('rental.show');
+});
     // === RUTAS PARA EMPLEADOS Y ADMINISTRADORES ===
     Route::middleware(['role:empleado,administrador'])->group(function () {
         // Gestión de rentas
         Route::resource('rentals', RentalController::class);
         Route::patch('/rentals/{rental}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
-        
+
         // Funcionalidades adicionales de rentas
         Route::get('/rentals/validate-customer', [RentalController::class, 'validateCustomer'])->name('rentals.validate-customer');
         Route::get('/rentals/show-inventory', [RentalController::class, 'showInventory'])->name('rentals.show-inventory');
@@ -97,7 +110,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])->name('customers.toggle-status');
         Route::get('/customers/{customer}/confirm-delete', [CustomerController::class, 'confirmDelete'])->name('customers.confirm-delete');
         Route::delete('/customers/{customer}/force-destroy', [CustomerController::class, 'forceDestroy'])->name('customers.force-destroy');
-        
+
         // Rutas adicionales para clientes
         Route::get('/customers/history', [CustomerController::class, 'rentalHistory'])->name('customers.history');
         Route::get('/customers/validate', [CustomerController::class, 'validateDuplicate'])->name('customers.validate');

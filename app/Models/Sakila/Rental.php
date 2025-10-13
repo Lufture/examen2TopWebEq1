@@ -102,4 +102,72 @@ class Rental extends SakilaModel
         $endDate = $this->return_date ?: now();
         return $this->rental_date->diffInDays($endDate);
     }
+    public function getDueDateAttribute()
+{
+    return $this->rental_date->addDays(3);
+}
+
+/**
+ * Días restantes para devolver
+ */
+public function getDaysRemainingAttribute()
+{
+    if ($this->return_date) {
+        return 0; // Ya fue devuelta
+    }
+
+    $dueDate = $this->due_date;
+    $now = now();
+
+    if ($now->greaterThan($dueDate)) {
+        return 0; // Vencida
+    }
+
+    return $now->diffInDays($dueDate);
+}
+
+/**
+ * Verificar si está próxima a vencer (1 día o menos)
+ */
+public function isDueSoon()
+{
+    if ($this->return_date) {
+        return false;
+    }
+
+    return $this->days_remaining <= 1 && $this->days_remaining > 0;
+}
+
+/**
+ * Días de retraso
+ */
+public function getOverdueDaysAttribute()
+{
+    if ($this->return_date || !$this->isOverdue()) {
+        return 0;
+    }
+
+    return now()->diffInDays($this->due_date);
+}
+
+/**
+ * Calcular monto de multa por retraso
+ */
+public function getLateFeeAttribute()
+{
+    if (!$this->isOverdue()) {
+        return 0;
+    }
+
+    // $1 por día de retraso
+    return $this->overdue_days * 1.00;
+}
+public function scopeReturned($query)
+    {
+        return $query->whereNotNull('return_date');
+    }
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'rental_id', 'rental_id');
+    }
 }

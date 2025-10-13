@@ -116,12 +116,12 @@
                             @if(auth()->user()->role === 'cliente')
                                 <!-- Customer Menu -->
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('catalog') }}">
+                                    <a class="nav-link" href="{{ route('client.catalog') }}">
                                         <i class="bi bi-film"></i> Catálogo
                                     </a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('rentals.my') }}">
+                                    <a class="nav-link" href="{{ route('client.my-rentals') }}">
                                         <i class="bi bi-collection-play"></i> Mis Rentas
                                     </a>
                                 </li>
