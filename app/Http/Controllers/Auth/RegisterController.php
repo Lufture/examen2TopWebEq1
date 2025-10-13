@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Sakila\Customer;
+use App\Models\ActivityLog;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\RegistersUsers;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterController extends Controller
@@ -55,16 +58,97 @@ class RegisterController extends Controller
      */
     protected function create(array $data)
     {
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-            'role' => 'cliente', // Por defecto, nuevo usuario es cliente
-            'is_active' => true,
-            // email_verified_at NO se asigna (quedará null hasta que verifique)
+        // Usar transacción para garantizar consistencia
+        DB::beginTransaction();
+
+        try {
+            // Crear usuario en BD local
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => 'cliente',
+                'is_active' => true,
+            ]);
+
+            // Crear cliente en BD Sakila
+            $customer = $this->createSakilaCustomer($user);
+
+            // Vincular el cliente con el usuario
+            $user->update([
+                'customer_id' => $customer->customer_id,
+                'store_id' => $customer->store_id,
+            ]);
+
+            // Registrar en activity logs
+            ActivityLog::create([
+                'user_id' => $user->id,
+                'action_type' => 'register',
+                'action_name' => 'Registro de Usuario',
+                'description' => "Nuevo usuario registrado: {$user->email}",
+                'severity' => 'info',
+            ]);
+
+            DB::commit();
+
+            return $user;
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            // Registrar error
+            ActivityLog::create([
+                'user_id' => null,
+                'action_type' => 'register',
+                'action_name' => 'Error en Registro',
+                'description' => "Error al registrar usuario {$data['email']}: {$e->getMessage()}",
+                'severity' => 'error',
+            ]);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Crear registro en tabla customer de Sakila
+     */
+    private function createSakilaCustomer(User $user): Customer
+    {
+        // Obtener tienda por defecto (store_id = 1)
+        $storeId = 1;
+
+        // Dividir el nombre en first_name y last_name
+        $nameParts = explode(' ', $user->name, 2);
+        $firstName = $nameParts[0] ?? $user->name;
+        $lastName = $nameParts[1] ?? '';
+
+        // Si no hay apellido, usar una parte del nombre
+        if (empty($lastName)) {
+            $lastName = $firstName;
+        }
+
+        // Obtener address_id por defecto (buscar el primero disponible)
+        // $addressId = DB::connection('sakila')
+        //     ->table('address')
+        //     ->value('address_id');
+
+        // Si no hay dirección, usar NULL (el cliente puede completarlo después)
+        // if (!$addressId) {
+        //     $addressId = null;
+        // }
+
+        // Crear cliente en BD Sakila
+        $customer = Customer::create([
+            'store_id' => $storeId,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'email' => $user->email,
+            // 'address_id' => $addressId,
+            'active' => 1,
+            'user_id' => $user->id, // Vincular con el usuario creado
         ]);
 
-        return $user;
+        return $customer;
     }
 
     /**
@@ -78,14 +162,12 @@ class RegisterController extends Controller
             $user = $this->create($request->all())
         ));
 
-        // Automáticamente se envía el email de verificación gracias al listener
-        // LogEmailVerificationSent se ejecuta cuando ocurre el evento Registered
-
         if ($this->registered($request, $user)) {
             return $this->registered($request, $user);
         }
 
-        return redirect($this->redirectPath())->with('status', 'Por favor, verifica tu email para completar el registro.');
+        return redirect($this->redirectPath())
+            ->with('status', 'Por favor, verifica tu email para completar el registro.');
     }
 
     /**
@@ -94,6 +176,6 @@ class RegisterController extends Controller
     protected function registered(\Illuminate\Http\Request $request, $user)
     {
         return redirect()->route('verification.notice')
-                    ->with('status', 'Registro exitoso. Por favor, verifica tu email.');
+            ->with('status', 'Registro exitoso. Por favor, verifica tu email.');
     }
 }

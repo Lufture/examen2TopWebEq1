@@ -10,6 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 use App\Models\Sakila\Customer;
 use App\Models\Sakila\Staff;
 use App\Models\Sakila\Store;
+use Illuminate\Database\Eloquent\Model;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -123,6 +124,63 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return $this->name;
+    }
+
+    // IMPORTANTE: Crear cliente o empleado según el rol
+    public function createSakilaRecord(array $data)
+    {
+        if ($this->role === 'cliente') {
+            return $this->createCustomer($data);
+        } elseif ($this->role === 'empleado') {
+            return $this->createStaff($data);
+        }
+
+        return null;
+    }
+
+    // Crear registro en tabla customer
+    private function createCustomer(array $data)
+    {
+        $customer = Customer::create([
+            'first_name' => $data['first_name'] ?? explode(' ', $this->name)[0] ?? 'Customer',
+            'last_name' => $data['last_name'] ?? explode(' ', $this->name)[1] ?? '',
+            'email' => $this->email,
+            'address_id' => $data['address_id'] ?? null,
+            'active' => $data['active'] ?? 1,
+        ]);
+
+        // Actualizar el user con el customer_id
+        $this->update(['customer_id' => $customer->customer_id]);
+
+        return $customer;
+    }
+
+    // Crear registro en tabla staff
+    private function createStaff(array $data)
+    {
+        $staff = Staff::create([
+            'first_name' => $data['first_name'] ?? explode(' ', $this->name)[0] ?? 'Staff',
+            'last_name' => $data['last_name'] ?? explode(' ', $this->name)[1] ?? '',
+            'address_id' => $data['address_id'] ?? null,
+            'email' => $this->email,
+            'store_id' => $data['store_id'] ?? $this->store_id ?? 1,
+            'active' => $data['active'] ?? 1,
+            'username' => $data['username'] ?? $this->email,
+            'password' => $data['password'] ?? null,
+        ]);
+
+        // Actualizar el user con el staff_id
+        $this->update(['staff_id' => $staff->staff_id]);
+
+        return $staff;
+    }
+
+    // Observer hook - se ejecuta después de crear el usuario
+    protected static function booted()
+    {
+        static::created(function (Model $user) {
+            // Aquí puedes agregar lógica adicional si es necesario
+        });
     }
 
     // IMPORTANTE: Enviar notificación de verificación personalizada
