@@ -37,7 +37,7 @@
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">Mis Rentas Recientes</h5>
-                    <a href="{{ route('rentals.my') }}" class="btn btn-sm btn-primary">Ver Todas</a>
+                    <a href="{{ route('client.my-rentals') }}" class="btn btn-sm btn-primary">Ver Todas</a>
                 </div>
                 <div class="card-body">
                     {{-- @if($myRentals->count() > 0)
@@ -119,10 +119,10 @@
                 </div>
                 <div class="card-body">
                     <div class="d-grid gap-2">
-                        <a href="{{ route('catalog') }}" class="btn btn-outline-primary">
+                        <a href="{{ route('client.catalog') }}" class="btn btn-outline-primary">
                             <i class="bi bi-film"></i> Ver Catálogo
                         </a>
-                        <a href="{{ route('rentals.my') }}" class="btn btn-outline-success">
+                        <a href="{{ route('client.my-rentals') }}" class="btn btn-outline-success">
                             <i class="bi bi-collection"></i> Mis Rentas
                         </a>
                         <a href="{{ route('profile') }}" class="btn btn-outline-secondary">

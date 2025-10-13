@@ -15,7 +15,7 @@ class UserController extends Controller
     // Ver perfil del usuario autenticado
     public function profile()
     {
-        $user = auth()->user()->load(['customer', 'staff', 'store']);
+        $user = auth()->user()->load(['customer', 'staff', 'store.manager']);
 
         $recentActivity = ActivityLog::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -78,7 +78,7 @@ class UserController extends Controller
     // Listar usuarios (solo admin)
     public function index(Request $request)
     {
-        $query = User::with(['customer', 'staff', 'store']);
+        $query = User::with(['customer', 'staff', 'store.manager']);
 
         // Filtros
         if ($request->filled('role')) {
@@ -104,7 +104,7 @@ class UserController extends Controller
     // Mostrar usuario
     public function show(User $user)
     {
-        $user->load(['customer', 'staff', 'store', 'activityLogs', 'sessions']);
+        $user->load(['customer', 'staff', 'store.manager', 'activityLogs', 'sessions']);
 
         $stats = [
             'total_logs' => $user->activityLogs()->count(),

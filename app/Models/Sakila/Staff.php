@@ -10,6 +10,8 @@ class Staff extends Model
     protected $table = 'staff';
     protected $primaryKey = 'staff_id';
     public $timestamps = false; // Sakila usa last_update
+    const UPDATED_AT = 'last_update';
+    const CREATED_AT = 'create_date';
 
     protected $fillable = [
         'first_name',
@@ -38,6 +40,7 @@ class Staff extends Model
     // Relaciones
     public function user()
     {
+        return $this->belongsTo(User::class, 'user_id', 'id');
         return $this->hasOne(User::class, 'staff_id', 'staff_id');
     }
 
@@ -63,7 +66,7 @@ class Staff extends Model
 
     public function payments()
     {
-        return $this->hasMany(Payment::class, 'staff_id', 'staff_id');
+        // return $this->hasMany(Payment::class, 'staff_id', 'staff_id');
     }
 
     // Scopes

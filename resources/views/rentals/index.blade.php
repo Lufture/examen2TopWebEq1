@@ -50,7 +50,7 @@
                     <label class="form-label fw-bold">Cliente</label>
                     <select name="customer_id" class="form-select">
                         <option value="">Todos los clientes</option>
-                        @foreach(\App\Models\Customer::where('active', 1)->orderBy('first_name')->get() as $customer)
+                        @foreach(\App\Models\Sakila\Customer::where('active', 1)->orderBy('first_name')->get() as $customer)
                             <option value="{{ $customer->customer_id }}" 
                                     {{ request('customer_id') == $customer->customer_id ? 'selected' : '' }}>
                                 {{ $customer->full_name }}
@@ -89,10 +89,10 @@
 
     <!-- Estadísticas Rápidas -->
     @php
-        $totalRentals = \App\Models\Rental::count();
-        $activeRentals = \App\Models\Rental::active()->count();
-        $returnedToday = \App\Models\Rental::whereDate('return_date', today())->count();
-        $overdueRentals = \App\Models\Rental::active()->where('rental_date', '<', now()->subDays(3))->count();
+        $totalRentals = \App\Models\Sakila\Rental::count();
+        $activeRentals = \App\Models\Sakila\Rental::active()->count();
+        $returnedToday = \App\Models\Sakila\Rental::whereDate('return_date', today())->count();
+        $overdueRentals = \App\Models\Sakila\Rental::active()->where('rental_date', '<', now()->subDays(3))->count();
     @endphp
     
     <div class="row mb-4">

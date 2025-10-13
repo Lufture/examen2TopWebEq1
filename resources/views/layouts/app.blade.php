@@ -51,6 +51,9 @@
                                         <a class="dropdown-item" href="{{ route('stores.index') }}">
                                             <i class="bi bi-shop"></i> Tiendas
                                         </a>
+                                        <a class="dropdown-item" href="{{ route('rentals.index') }}">
+                                            <i class="bi bi-collection-play"></i> Gestión de Rentas
+                                        </a>
                                         <a class="dropdown-item" href="{{ route('users.index') }}">
                                             <i class="bi bi-people"></i> Usuarios
                                         </a>
@@ -61,7 +64,7 @@
                                         <a class="dropdown-item" href="{{ route('users.index') }}">
                                             <i class="bi bi-person-gear"></i> Usuarios
                                         </a>
-                                        <a class="dropdown-item" href="{{ route('admin.activity-logs') }}">
+                                        <a class="dropdown-item" href="{{ route('activity-logs.index') }}">
                                             <i class="bi bi-journal-text"></i> Logs de Actividad
                                         </a>
                                         <a class="dropdown-item" href="{{ route('admin.sessions') }}">
@@ -69,6 +72,20 @@
                                         </a>
                                         <a class="dropdown-item" href="{{ route('admin.reports') }}">
                                             <i class="bi bi-graph-up"></i> Reportes
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                        <h6 class="dropdown-header">Reportes de Negocio</h6>
+                                        <a class="dropdown-item" href="{{ route('admin.business.dashboard') }}">
+                                            <i class="bi bi-speedometer2"></i> Dashboard de Reportes
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.business.income') }}">
+                                            <i class="bi bi-currency-dollar"></i> Reportes de Ingresos
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.business.top-movies') }}">
+                                            <i class="bi bi-film"></i> Películas Más Rentadas
+                                        </a>
+                                        <a class="dropdown-item" href="{{ route('admin.business.top-customers') }}">
+                                            <i class="bi bi-people"></i> Clientes Más Activos
                                         </a>
                                     </div>
                                 </li>
@@ -99,12 +116,12 @@
                             @if(auth()->user()->role === 'cliente')
                                 <!-- Customer Menu -->
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('catalog') }}">
+                                    <a class="nav-link" href="{{ route('client.catalog') }}">
                                         <i class="bi bi-film"></i> Catálogo
                                     </a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('rentals.my') }}">
+                                    <a class="nav-link" href="{{ route('client.my-rentals') }}">
                                         <i class="bi bi-collection-play"></i> Mis Rentas
                                     </a>
                                 </li>

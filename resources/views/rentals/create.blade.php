@@ -46,24 +46,23 @@
                     </div>
                     <div class="card-body">
                         <div class="row">
+                            <!-- Cliente -->
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="customer_id" class="form-label fw-bold">
-                                        <i class="bi bi-person"></i> Cliente
-                                        <span class="text-danger">*</span>
+                                        <i class="bi bi-person"></i> Cliente *
                                     </label>
-                                    <select class="form-select @error('customer_id') is-invalid @enderror" 
-                                            id="customer_id" 
-                                            name="customer_id" 
-                                            required
-                                            onchange="loadCustomerInfo()">
+                                    <select name="customer_id" id="customer_id" class="form-select @error('customer_id') is-invalid @enderror" required>
                                         <option value="">Seleccionar cliente...</option>
                                         @foreach($customers as $customer)
                                             <option value="{{ $customer->customer_id }}" 
+                                                    {{ old('customer_id') == $customer->customer_id ? 'selected' : '' }}
                                                     data-email="{{ $customer->email }}"
-                                                    data-store="{{ $customer->store_id }}"
-                                                    {{ old('customer_id') == $customer->customer_id ? 'selected' : '' }}>
-                                                {{ $customer->full_name }}
+                                                    data-store="{{ $customer->store->store_id ?? '' }}">
+                                                {{ $customer->first_name }} {{ $customer->last_name }}
+                                                @if($customer->email)
+                                                    ({{ $customer->email }})
+                                                @endif
                                             </option>
                                         @endforeach
                                     </select>
@@ -73,312 +72,263 @@
                                 </div>
                             </div>
 
+                            <!-- Empleado -->
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    <label for="inventory_id" class="form-label fw-bold">
-                                        <i class="bi bi-camera-video"></i> Inventario ID
-                                        <span class="text-danger">*</span>
+                                    <label for="staff_id" class="form-label fw-bold">
+                                        <i class="bi bi-person-badge"></i> Empleado *
                                     </label>
-                                    <div class="input-group">
-                                        <input type="number" 
-                                               class="form-control @error('inventory_id') is-invalid @enderror"
-                                               id="inventory_id" 
-                                               name="inventory_id" 
-                                               value="{{ old('inventory_id') }}" 
-                                               required
-                                               min="1"
-                                               placeholder="ID del inventario"
-                                               onchange="loadInventoryInfo()">
-                                        <button type="button" 
-                                                class="btn btn-outline-secondary" 
-                                                onclick="showInventoryModal()">
-                                            <i class="bi bi-search"></i>
-                                        </button>
-                                    </div>
-                                    @error('inventory_id')
+                                    <select name="staff_id" id="staff_id" class="form-select @error('staff_id') is-invalid @enderror" required>
+                                        <option value="">Seleccionar empleado...</option>
+                                        @foreach($staff as $employee)
+                                            <option value="{{ $employee->staff_id }}" 
+                                                    {{ old('staff_id') == $employee->staff_id ? 'selected' : '' }}
+                                                    data-store="{{ $employee->store_id }}">
+                                                {{ $employee->first_name }} {{ $employee->last_name }}
+                                                @if($employee->store)
+                                                    - Tienda {{ $employee->store_id }}
+                                                @endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('staff_id')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
-                                    <small class="text-muted">Busque el ID del inventario disponible</small>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold">
-                                        <i class="bi bi-calendar"></i> Fecha de Renta
-                                    </label>
-                                    <input type="text" 
-                                           class="form-control" 
-                                           value="{{ now()->format('d/m/Y H:i') }}" 
-                                           readonly>
-                                    <small class="text-muted">La fecha se asigna automáticamente</small>
-                                </div>
-                            </div>
+                        <hr>
 
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold">
-                                        <i class="bi bi-person-workspace"></i> Empleado
-                                    </label>
-                                    <input type="text" 
-                                           class="form-control" 
-                                           value="{{ auth()->user()->staff ? auth()->user()->staff->full_name : auth()->user()->name }}" 
-                                           readonly>
-                                    <small class="text-muted">Empleado que registra la renta</small>
-                                </div>
+                        <!-- Búsqueda de Películas -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-search"></i> Buscar Película
+                            </label>
+                            <div class="input-group">
+                                <input type="text" id="filmSearch" class="form-control" placeholder="Buscar por título, categoría o actor...">
+                                <button type="button" class="btn btn-outline-secondary" id="clearSearch">
+                                    <i class="bi bi-x"></i>
+                                </button>
                             </div>
+                        </div>
+
+                        <!-- Película Seleccionada -->
+                        <div class="mb-3">
+                            <label for="film_id" class="form-label fw-bold">
+                                <i class="bi bi-film"></i> Película a Rentar *
+                            </label>
+                            <select name="film_id" id="film_id" class="form-select @error('film_id') is-invalid @enderror" required>
+                                <option value="">Seleccionar película...</option>
+                                @foreach($films as $film)
+                                    <option value="{{ $film->film_id }}" 
+                                            {{ old('film_id') == $film->film_id ? 'selected' : '' }}
+                                            data-title="{{ $film->title }}"
+                                            data-description="{{ $film->description ?? '' }}"
+                                            data-rating="{{ $film->rating ?? '' }}"
+                                            data-length="{{ $film->length ?? '' }}"
+                                            data-available="{{ $film->inventories->count() }}"
+                                            data-categories="{{ $film->categories->pluck('name')->implode(', ') }}"
+                                            data-actors="{{ $film->actors->take(3)->pluck('first_name')->implode(', ') }}">
+                                        {{ $film->title }} ({{ $film->inventories->count() }} disponibles)
+                                        @if($film->rating)
+                                            - {{ $film->rating }}
+                                        @endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('film_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <!-- Información de la Película Seleccionada -->
+                        <div id="filmInfo" class="alert alert-info d-none">
+                            <h6 class="mb-2"><i class="bi bi-info-circle"></i> Información de la Película</h6>
+                            <div id="filmDetails"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Términos y Condiciones -->
-                <div class="card mb-4 shadow-sm">
-                    <div class="card-header bg-info text-white">
-                        <h6 class="mb-0">
-                            <i class="bi bi-info-circle"></i> Términos de Renta
-                        </h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <h6 class="text-primary">Período de Renta</h6>
-                                <ul class="list-unstyled">
-                                    <li><i class="bi bi-check-circle text-success"></i> Período estándar: 3 días</li>
-                                    <li><i class="bi bi-clock text-warning"></i> Fecha límite: {{ now()->addDays(3)->format('d/m/Y') }}</li>
-                                    <li><i class="bi bi-exclamation-triangle text-danger"></i> Recargo por retraso aplicable</li>
-                                </ul>
-                            </div>
-                            <div class="col-md-6">
-                                <h6 class="text-primary">Condiciones</h6>
-                                <ul class="list-unstyled">
-                                    <li><i class="bi bi-shield-check text-success"></i> Película en buen estado</li>
-                                    <li><i class="bi bi-person-check text-info"></i> Cliente activo</li>
-                                    <li><i class="bi bi-credit-card text-secondary"></i> Pago al momento de devolución</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Botones de Acción -->
-                <div class="card shadow-sm">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <button type="submit" class="btn btn-primary btn-lg">
-                                    <i class="bi bi-check-circle"></i> Crear Renta
-                                </button>
-                                <button type="reset" class="btn btn-outline-secondary ms-2">
-                                    <i class="bi bi-arrow-clockwise"></i> Limpiar
-                                </button>
-                            </div>
-                            <div>
-                                <a href="{{ route('rentals.index') }}" class="btn btn-outline-secondary">
-                                    <i class="bi bi-x-circle"></i> Cancelar
-                                </a>
-                            </div>
-                        </div>
-                    </div>
+                <!-- Botones -->
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Crear Renta
+                    </button>
+                    <a href="{{ route('rentals.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </a>
                 </div>
             </div>
 
             <!-- Panel Lateral -->
             <div class="col-lg-4">
-                <!-- Información del Cliente Seleccionado -->
-                <div class="card mb-4 shadow-sm" id="customerInfo" style="display: none;">
-                    <div class="card-header bg-success text-white">
-                        <h6 class="mb-0">
-                            <i class="bi bi-person-check"></i> Cliente Seleccionado
-                        </h6>
-                    </div>
-                    <div class="card-body" id="customerDetails">
-                        <!-- Se llena con JavaScript -->
-                    </div>
-                </div>
-
-                <!-- Información del Inventario Seleccionado -->
-                <div class="card mb-4 shadow-sm" id="inventoryInfo" style="display: none;">
-                    <div class="card-header bg-warning text-dark">
-                        <h6 class="mb-0">
-                            <i class="bi bi-camera-video"></i> Película Seleccionada
-                        </h6>
-                    </div>
-                    <div class="card-body" id="inventoryDetails">
-                        <!-- Se llena con JavaScript -->
-                    </div>
-                </div>
-
-                <!-- Guía de Ayuda -->
+                <!-- Resumen -->
                 <div class="card mb-4 shadow-sm">
-                    <div class="card-header bg-dark text-white">
+                    <div class="card-header bg-info text-white">
                         <h6 class="mb-0">
-                            <i class="bi bi-question-circle"></i> Guía de Ayuda
+                            <i class="bi bi-info-circle"></i> Resumen
                         </h6>
                     </div>
                     <div class="card-body">
-                        <div class="mb-3">
-                            <h6 class="text-primary">Paso 1: Seleccionar Cliente</h6>
-                            <small class="text-muted">Elija el cliente que realizará la renta. Solo se muestran clientes activos.</small>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <h6 class="text-primary">Paso 2: Buscar Película</h6>
-                            <small class="text-muted">Ingrese el ID del inventario o use el botón de búsqueda para encontrar películas disponibles.</small>
-                        </div>
-                        
-                        <div class="mb-0">
-                            <h6 class="text-primary">Paso 3: Confirmar</h6>
-                            <small class="text-muted">Revise los datos y confirme la creación de la renta.</small>
+                        <div id="rentalSummary">
+                            <p class="text-muted">Selecciona un cliente y una película para ver el resumen</p>
                         </div>
                     </div>
                 </div>
 
-                <!-- Rentas Recientes -->
-                @php
-                    $recentRentals = \App\Models\Rental::with(['customer'])
-                        ->orderBy('rental_date', 'desc')
-                        ->limit(5)
-                        ->get();
-                @endphp
-                
-                @if($recentRentals->count() > 0)
-                    <div class="card shadow-sm">
-                        <div class="card-header bg-secondary text-white">
-                            <h6 class="mb-0">
-                                <i class="bi bi-clock-history"></i> Rentas Recientes
-                            </h6>
-                        </div>
-                        <div class="card-body">
-                            @foreach($recentRentals as $rental)
-                                <div class="border-bottom pb-2 mb-2">
-                                    <div class="d-flex justify-content-between">
-                                        <small class="fw-bold">Renta #{{ $rental->rental_id }}</small>
-                                        <small class="text-muted">{{ $rental->rental_date->format('d/m') }}</small>
-                                    </div>
-                                    <div>
-                                        <small>{{ $rental->customer->full_name ?? 'Cliente N/A' }}</small>
-                                        <span class="badge {{ $rental->return_date ? 'bg-success' : 'bg-warning' }} ms-1">
-                                            {{ $rental->return_date ? 'Devuelto' : 'Activo' }}
-                                        </span>
-                                    </div>
-                                </div>
-                            @endforeach
+                <!-- Validaciones -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-warning text-dark">
+                        <h6 class="mb-0">
+                            <i class="bi bi-shield-check"></i> Validaciones
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="validationChecks">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-circle text-muted me-2"></i>
+                                <small>Cliente sin rentas pendientes</small>
+                            </div>
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-circle text-muted me-2"></i>
+                                <small>Película disponible</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-circle text-muted me-2"></i>
+                                <small>Empleado activo</small>
+                            </div>
                         </div>
                     </div>
-                @endif
+                </div>
             </div>
         </div>
     </form>
 </div>
 
-<!-- Modal para Búsqueda de Inventario -->
-<div class="modal fade" id="inventoryModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="bi bi-search"></i> Buscar Película en Inventario
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <input type="text" 
-                           class="form-control" 
-                           id="searchInventory" 
-                           placeholder="Buscar por título de película...">
-                </div>
-                <div id="inventoryResults">
-                    <!-- Resultados de búsqueda -->
-                    <div class="text-center text-muted">
-                        <i class="bi bi-search fs-1"></i>
-                        <p>Ingrese un término de búsqueda para encontrar películas disponibles</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+@push('styles')
+<style>
+    .film-option {
+        transition: all 0.2s ease;
+    }
+    .film-option:hover {
+        background-color: #f8f9fa;
+    }
+    .availability-badge {
+        font-size: 0.75rem;
+    }
+</style>
+@endpush
 
+@push('scripts')
 <script>
-function loadCustomerInfo() {
-    const select = document.getElementById('customer_id');
-    const selectedOption = select.options[select.selectedIndex];
-    const customerInfo = document.getElementById('customerInfo');
-    const customerDetails = document.getElementById('customerDetails');
-    
-    if (selectedOption.value) {
-        const customerData = {
-            id: selectedOption.value,
-            name: selectedOption.text,
-            email: selectedOption.dataset.email,
-            store: selectedOption.dataset.store
-        };
-        
-        customerDetails.innerHTML = `
-            <div class="mb-2">
-                <strong>Nombre:</strong>
-                <p class="text-muted mb-1">${customerData.name}</p>
-            </div>
-            <div class="mb-2">
-                <strong>Email:</strong>
-                <p class="text-muted mb-1">${customerData.email}</p>
-            </div>
-            <div class="mb-2">
-                <strong>ID Cliente:</strong>
-                <p class="text-muted mb-1">${customerData.id}</p>
-            </div>
-            <div class="mb-0">
-                <strong>Tienda:</strong>
-                <span class="badge bg-info">Tienda #${customerData.store}</span>
-            </div>
-        `;
-        
-        customerInfo.style.display = 'block';
-    } else {
-        customerInfo.style.display = 'none';
-    }
-}
-
-function loadInventoryInfo() {
-    const inventoryId = document.getElementById('inventory_id').value;
-    const inventoryInfo = document.getElementById('inventoryInfo');
-    const inventoryDetails = document.getElementById('inventoryDetails');
-    
-    if (inventoryId) {
-        // Aquí podrías hacer una llamada AJAX para obtener información real del inventario
-        inventoryDetails.innerHTML = `
-            <div class="mb-2">
-                <strong>Inventario ID:</strong>
-                <span class="badge bg-info">${inventoryId}</span>
-            </div>
-            <div class="mb-2">
-                <strong>Estado:</strong>
-                <span class="badge bg-success">Disponible</span>
-            </div>
-            <div class="mb-0">
-                <small class="text-muted">Verificando disponibilidad...</small>
-            </div>
-        `;
-        
-        inventoryInfo.style.display = 'block';
-    } else {
-        inventoryInfo.style.display = 'none';
-    }
-}
-
-function showInventoryModal() {
-    const modal = new bootstrap.Modal(document.getElementById('inventoryModal'));
-    modal.show();
-}
-
-// Event listeners
 document.addEventListener('DOMContentLoaded', function() {
-    // Cargar información si hay valores previos
-    loadCustomerInfo();
-    loadInventoryInfo();
+    const filmSearch = document.getElementById('filmSearch');
+    const filmSelect = document.getElementById('film_id');
+    const filmInfo = document.getElementById('filmInfo');
+    const filmDetails = document.getElementById('filmDetails');
+    const clearSearch = document.getElementById('clearSearch');
+    const customerSelect = document.getElementById('customer_id');
+    const staffSelect = document.getElementById('staff_id');
+    const rentalSummary = document.getElementById('rentalSummary');
+
+    // Filtro de búsqueda de películas
+    filmSearch.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const options = filmSelect.querySelectorAll('option');
+        
+        options.forEach(option => {
+            if (option.value === '') return; // Skip placeholder
+            
+            const title = option.dataset.title?.toLowerCase() || '';
+            const categories = option.dataset.categories?.toLowerCase() || '';
+            const actors = option.dataset.actors?.toLowerCase() || '';
+            
+            const matches = title.includes(searchTerm) || 
+                          categories.includes(searchTerm) || 
+                          actors.includes(searchTerm);
+            
+            option.style.display = matches ? 'block' : 'none';
+        });
+    });
+
+    // Limpiar búsqueda
+    clearSearch.addEventListener('click', function() {
+        filmSearch.value = '';
+        const options = filmSelect.querySelectorAll('option');
+        options.forEach(option => {
+            option.style.display = 'block';
+        });
+    });
+
+    // Mostrar información de película seleccionada
+    filmSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        
+        if (selectedOption.value) {
+            const title = selectedOption.dataset.title;
+            const description = selectedOption.dataset.description;
+            const rating = selectedOption.dataset.rating;
+            const length = selectedOption.dataset.length;
+            const available = selectedOption.dataset.available;
+            const categories = selectedOption.dataset.categories;
+            
+            let html = `
+                <strong>${title}</strong><br>
+                <small class="text-muted">${description}</small><br>
+                <div class="mt-2">
+                    <span class="badge bg-primary">${rating}</span>
+                    <span class="badge bg-secondary">${length} min</span>
+                    <span class="badge bg-success">${available} disponibles</span>
+                </div>
+            `;
+            
+            if (categories) {
+                html += `<div class="mt-1"><small><strong>Categorías:</strong> ${categories}</small></div>`;
+            }
+            
+            filmDetails.innerHTML = html;
+            filmInfo.classList.remove('d-none');
+        } else {
+            filmInfo.classList.add('d-none');
+        }
+        
+        updateSummary();
+    });
+
+    // Actualizar resumen cuando cambian las selecciones
+    customerSelect.addEventListener('change', updateSummary);
+    staffSelect.addEventListener('change', updateSummary);
+
+    function updateSummary() {
+        const customer = customerSelect.options[customerSelect.selectedIndex];
+        const staff = staffSelect.options[staffSelect.selectedIndex];
+        const film = filmSelect.options[filmSelect.selectedIndex];
+        
+        let html = '';
+        
+        if (customer.value) {
+            html += `<div class="mb-2"><strong>Cliente:</strong><br>${customer.text}</div>`;
+        }
+        
+        if (staff.value) {
+            html += `<div class="mb-2"><strong>Empleado:</strong><br>${staff.text}</div>`;
+        }
+        
+        if (film.value) {
+            html += `<div class="mb-2"><strong>Película:</strong><br>${film.dataset.title}</div>`;
+            html += `<div class="mb-2"><strong>Disponibles:</strong> ${film.dataset.available}</div>`;
+        }
+        
+        if (html) {
+            html += `<hr><div class="text-muted small">Fecha: ${new Date().toLocaleDateString()}</div>`;
+        } else {
+            html = '<p class="text-muted">Selecciona un cliente y una película para ver el resumen</p>';
+        }
+        
+        rentalSummary.innerHTML = html;
+    }
 });
 </script>
+@endpush
 @endsection
