@@ -8,16 +8,20 @@ use Illuminate\Http\Request;
 
 class ActivityLogController extends Controller
 {
-    // Ver logs para empleados (solo de su tienda)
+    // Ver logs para empleados (solo de su tienda) y administradores (todos)
     public function index(Request $request)
     {
         $user = auth()->user();
 
-        $query = ActivityLog::with('user')
-            ->whereHas('user', function ($q) use ($user) {
+        $query = ActivityLog::with('user')->orderBy('created_at', 'desc');
+
+        // Si es empleado, filtrar solo por su tienda
+        if ($user->role === 'empleado') {
+            $query->whereHas('user', function ($q) use ($user) {
                 $q->where('store_id', $user->store_id);
-            })
-            ->orderBy('created_at', 'desc');
+            });
+        }
+        // Si es administrador, mostrar todos los logs (sin filtro)
 
         // Filtros
         if ($request->filled('action_type')) {

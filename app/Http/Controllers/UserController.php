@@ -104,7 +104,7 @@ class UserController extends Controller
     // Mostrar usuario
     public function show(User $user)
     {
-        $user->load(['customer', 'staff', 'store', 'activityLogs', 'sessions']);
+        $user->load(['customer', 'staff', 'store.manager', 'activityLogs', 'sessions']);
 
         $stats = [
             'total_logs' => $user->activityLogs()->count(),

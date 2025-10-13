@@ -304,8 +304,38 @@ class RentalController extends Controller
     {
         $user = Auth::user();
 
+        // Si no tiene customer_id asignado, intentar encontrar o crear el perfil
         if (!$user->customer_id) {
-            abort(403, 'No tienes un perfil de cliente asociado.');
+            // Buscar cliente por email
+            $customer = \App\Models\Sakila\Customer::where('email', $user->email)->first();
+            
+            if ($customer) {
+                // Si encontramos el cliente, vincularlo automáticamente
+                \App\Models\User::where('id', $user->id)->update(['customer_id' => $customer->customer_id]);
+                // Recargar el usuario
+                $user = \App\Models\User::find($user->id);
+                $this->logActivity('other', 'Perfil de cliente vinculado automáticamente');
+            } else {
+                // Buscar algún cliente por nombre similar
+                $customerByName = \App\Models\Sakila\Customer::where('first_name', 'LIKE', '%' . explode(' ', $user->name)[0] . '%')
+                    ->orWhere('last_name', 'LIKE', '%' . (explode(' ', $user->name)[1] ?? '') . '%')
+                    ->first();
+                
+                if ($customerByName) {
+                    // Si encontramos cliente por nombre, sugerir vinculación manual
+                    return view('rentals.no-customer-profile', [
+                        'user' => $user,
+                        'suggested_customer' => $customerByName,
+                        'message' => 'Encontramos un cliente similar en nuestro sistema. ¿Es tu perfil?'
+                    ]);
+                } else {
+                    // Si no existe, mostrar mensaje amigable para completar perfil
+                    return view('rentals.no-customer-profile', [
+                        'user' => $user,
+                        'message' => 'Para ver tus rentas, necesitas completar tu perfil de cliente.'
+                    ]);
+                }
+            }
         }
 
         $rentals = Rental::with(['staff'])

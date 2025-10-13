@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AdminReportsController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -79,8 +80,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/catalogo', [RentalController::class, 'catalog'])->name('catalog');
     });
 
-    // === RUTAS PARA EMPLEADOS ===
-    Route::middleware(['role:empleado'])->group(function () {
+    // === RUTAS PARA EMPLEADOS Y ADMINISTRADORES ===
+    Route::middleware(['role:empleado,administrador'])->group(function () {
         // Gestión de rentas
         Route::resource('rentals', RentalController::class);
         Route::patch('/rentals/{rental}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
@@ -96,35 +97,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])->name('customers.toggle-status');
         Route::get('/customers/{customer}/confirm-delete', [CustomerController::class, 'confirmDelete'])->name('customers.confirm-delete');
         Route::delete('/customers/{customer}/force-destroy', [CustomerController::class, 'forceDestroy'])->name('customers.force-destroy');
-        Route::prefix('staff/customers')->name('customers.')->group(function () {
-            // Listado + filtros
-            Route::get('/', [CustomerController::class, 'index'])->name('index');
+        
+        // Rutas adicionales para clientes
+        Route::get('/customers/history', [CustomerController::class, 'rentalHistory'])->name('customers.history');
+        Route::get('/customers/validate', [CustomerController::class, 'validateDuplicate'])->name('customers.validate');
 
-            // formularios de UI
-            Route::get('/crear', fn() => view('customers.create', [
-                'stores' => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get()
-            ]))->name('create');
-
-            Route::get('/{customer}/editar', function (\App\Models\Sakila\Customer $customer) {
-                return view('customers.edit', [
-                    'customer' => $customer->load(['store', 'address']),
-                    'stores'   => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get(),
-                ]);
-            })->name('edit');
-
-            // Altas y edición
-            Route::post('/',           [CustomerController::class, 'store'])->name('store');
-            Route::put('/{customer}',  [CustomerController::class, 'update'])->name('update');
-
-            // Historial por sucursal
-            Route::get('/history',   [CustomerController::class, 'rentalHistory'])->name('history');
-
-            // Validación de duplicados (AJAX)
-            Route::get('/validate',     [CustomerController::class, 'validateDuplicate'])->name('validate');
-        });
-
-        // Ver logs de actividad (solo su tienda)
+        // Activity logs (acceso compartido)
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+    });
+
+    // === RUTAS SOLO PARA EMPLEADOS ===
+    Route::middleware(['role:empleado'])->group(function () {
     });
 
     // === RUTAS SOLO PARA ADMINISTRADORES ===
@@ -138,7 +121,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
         Route::post('/users/{user}/force-logout', [UserController::class, 'forceLogout'])->name('users.force-logout');
 
-        // Logs de actividad completos
+        // Logs de actividad completos (rutas adicionales para administradores)
         Route::get('/admin/activity-logs', [ActivityLogController::class, 'adminIndex'])->name('admin.activity-logs');
         Route::get('/admin/activity-logs/{log}', [ActivityLogController::class, 'show'])->name('admin.activity-logs.show');
         Route::delete('/admin/activity-logs/{log}', [ActivityLogController::class, 'destroy'])->name('admin.activity-logs.destroy');
@@ -146,6 +129,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/admin/sessions/{session}', [ActivityLogController::class, 'terminateSession'])->name('admin.sessions.terminate');
         Route::get('/admin/reports', [ActivityLogController::class, 'reports'])->name('admin.reports');
         Route::get('/admin/reports/export', [ActivityLogController::class, 'exportLogs'])->name('admin.reports.export');
+
+        // Reportes y estadísticas de negocio
+        Route::prefix('admin/business-reports')->name('admin.business.')->group(function () {
+            Route::get('/', [AdminReportsController::class, 'index'])->name('dashboard');
+            Route::get('/income', [AdminReportsController::class, 'incomeReports'])->name('income');
+            Route::get('/top-movies', [AdminReportsController::class, 'topMovies'])->name('top-movies');
+            Route::get('/top-customers', [AdminReportsController::class, 'topCustomers'])->name('top-customers');
+        });
 
         // Gestión del catálogo Sakila
         Route::prefix('admin/catalog')->name('admin.catalog.')->group(function () {
