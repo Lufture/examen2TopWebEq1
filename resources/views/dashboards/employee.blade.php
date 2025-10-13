@@ -90,7 +90,7 @@
                 </div>
                 <div class="card-body">
                     <div class="d-grid gap-2">
-                        <a href="{{ route('rentals.index') }}" class="btn btn-outline-primary">
+                        <a href="{{-- {{ route('rentals.index') }} --}}" class="btn btn-outline-primary">
                             <i class="bi bi-film"></i> Gestionar Rentas
                         </a>
                         <a href="{{ route('customers.index') }}" class="btn btn-outline-success">

@@ -75,7 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // === RUTAS PARA EMPLEADOS ===
-    Route::middleware(['role:empleado,administrador'])->group(function () {
+    Route::middleware(['role:empleado'])->group(function () {
         // Gestión de rentas
         Route::resource('rentals', RentalController::class);
         Route::patch('/rentals/{rental}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
@@ -85,6 +85,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])->name('customers.toggle-status');
         Route::get('/customers/{customer}/confirm-delete', [CustomerController::class, 'confirmDelete'])->name('customers.confirm-delete');
         Route::delete('/customers/{customer}/force-destroy', [CustomerController::class, 'forceDestroy'])->name('customers.force-destroy');
+        Route::prefix('staff/customers')->name('customers.')->group(function () {
+            // Listado + filtros
+            Route::get('/', [CustomerController::class, 'index'])->name('index');
+
+            // formularios de UI
+            Route::get('/crear', fn() => view('customers.create', [
+                'stores' => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get()
+            ]))->name('create');
+
+            Route::get('/{customer}/editar', function (\App\Models\Sakila\Customer $customer) {
+                return view('customers.edit', [
+                    'customer' => $customer->load(['store', 'address']),
+                    'stores'   => \App\Models\Sakila\Store::with('address')->orderBy('store_id')->get(),
+                ]);
+            })->name('edit');
+
+            // Altas y edición
+            Route::post('/',           [CustomerController::class, 'store'])->name('store');
+            Route::put('/{customer}',  [CustomerController::class, 'update'])->name('update');
+
+            // Historial por sucursal
+            Route::get('/history',   [CustomerController::class, 'rentalHistory'])->name('history');
+
+            // Validación de duplicados (AJAX)
+            Route::get('/validate',     [CustomerController::class, 'validateDuplicate'])->name('validate');
+        });
 
         // Ver logs de actividad (solo su tienda)
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
@@ -145,7 +171,7 @@ if (app()->environment('local')) {
     Route::get('/test-email', function () {
         Mail::raw('Test email content', function ($message) {
             $message->to(env('MAIL_TO_TEST'))
-                    ->subject('Test Email');
+                ->subject('Test Email');
         });
         return 'Test email sent!';
     });
@@ -161,9 +187,9 @@ if (app()->environment('local')) {
             'severity' => 'info',
         ]);
 
-    return redirect()->back()->with('success', 'Log de prueba creado exitosamente');
-});
-}
+        return redirect()->back()->with('success', 'Log de prueba creado exitosamente');
+    });
 
-Route::get('/catalog', [CatalogUIController::class, 'index'])->name('catalog.index');
-Route::get('/catalog/film/{id}', [CatalogUIController::class, 'show'])->name('catalog.show');
+    Route::get('/catalog', [CatalogUIController::class, 'index'])->name('catalog.index');
+    Route::get('/catalog/film/{id}', [CatalogUIController::class, 'show'])->name('catalog.show');
+}

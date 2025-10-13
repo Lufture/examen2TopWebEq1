@@ -3,11 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
-use App\Models\Customer;
-use App\Models\Store;
+use App\Models\Sakila\Store;
+use App\Models\Sakila\Customer;
+use App\Models\Sakila\Rental;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
 
 class CustomerController extends Controller
 {
@@ -228,7 +233,6 @@ class CustomerController extends Controller
 
             return redirect()->route('customers.index')
                 ->with('success', "Cliente {$customerName} eliminado exitosamente.");
-
         } catch (\Exception $e) {
             return redirect()->route('customers.index')
                 ->with('error', 'Error al eliminar el cliente: ' . $e->getMessage());
@@ -311,7 +315,6 @@ class CustomerController extends Controller
 
             return redirect()->route('customers.index')
                 ->with('success', "Cliente {$customerName} y todo su historial eliminado exitosamente ({$deletedRentals} rentas, {$deletedPayments} pagos).");
-
         } catch (\Exception $e) {
             return redirect()->route('customers.index')
                 ->with('error', 'Error al eliminar el cliente y su historial: ' . $e->getMessage());

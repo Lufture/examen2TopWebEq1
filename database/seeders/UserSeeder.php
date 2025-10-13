@@ -93,6 +93,7 @@ class UserSeeder extends Seeder
             'email' => 'test.empleado@test.com',
             'password' => Hash::make('test123'),
             'role' => 'empleado',
+            'store_id' => '1',
             'is_active' => true,
             'email_verified_at' => now(),
         ]);
