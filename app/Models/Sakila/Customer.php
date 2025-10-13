@@ -12,6 +12,8 @@ class Customer extends Model
     protected $table = 'customer';
     protected $primaryKey = 'customer_id';
     public $timestamps = false; // Sakila usa last_update
+    const UPDATED_AT = 'last_update';
+    const CREATED_AT = 'create_date';
 
     protected $fillable = [
         'store_id',
@@ -22,7 +24,9 @@ class Customer extends Model
         'active',
         'user_id',
     ];
-
+    protected $attributes = [
+        'address_id' => '1',
+    ];
     protected function casts(): array
     {
         return [
@@ -35,6 +39,7 @@ class Customer extends Model
     // Relaciones
     public function user()
     {
+        return $this->belongsTo(User::class, 'user_id', 'id');
         return $this->hasOne(User::class, 'customer_id', 'customer_id');
     }
 
@@ -78,5 +83,14 @@ class Customer extends Model
     public function hasUser()
     {
         return !is_null($this->user_id);
+    }
+    public function scopeWithUser($query)
+    {
+        return $query->whereNotNull('user_id');
+    }
+
+    public function scopeWithoutUser($query)
+    {
+        return $query->whereNull('user_id');
     }
 }
